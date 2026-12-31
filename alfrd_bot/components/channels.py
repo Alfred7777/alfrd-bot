@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+import httpx2
 import twitchio
 from twitchio.ext import commands
 
@@ -17,6 +18,15 @@ class ChannelCommands(commands.Component):
 
     def __init__(self, bot: Bot) -> None:
         self.bot = bot
+
+    async def _find_account(self, ctx: commands.Context) -> str | None:
+        """Return the nickname of the linked Minecraft account, or detect an account and link it."""
+        if uuid := await self.bot.storage.get_link(ctx.chatter.id):
+            return await self.bot.api.get_nickname(uuid)
+        if ctx.chatter.name and (player := await self.bot.api.find_by_twitch(ctx.chatter.name)):
+            await self.bot.storage.save_link(ctx.chatter.id, player.uuid)
+            return player.nickname
+        return None
 
     @commands.command()
     @commands.cooldown(rate=1, per=10)
@@ -35,7 +45,19 @@ class ChannelCommands(commands.Component):
         if not is_moderator:
             await ctx.reply("First type /mod alfrdBot in your chat, then type +join here again.")
             return
-        await ctx.reply("I'm in your channel now. Type +leave here to remove me.")
+        try:
+            nickname = await self._find_account(ctx)
+        except httpx2.HTTPError as error:
+            LOGGER.error("Could not check the Minecraft account of %s: %r", ctx.chatter.id, error)
+            account = (
+                "I can't check your Minecraft account right now. If you haven't linked one, type +link <nickname>."
+            )
+        else:
+            if nickname:
+                account = f"Linked Minecraft account: {nickname}. If it's wrong, type +link <nickname>."
+            else:
+                account = "I couldn't find your Minecraft account. Type +link <nickname> to add it."
+        await ctx.reply(f"I'm in your channel now. {account}")
 
     @commands.command()
     @commands.cooldown(rate=1, per=10)

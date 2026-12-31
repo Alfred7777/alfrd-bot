@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "aiosqlite>=0.22.1",
+    "httpx2>=2.18.4",
     "python-dotenv>=1.2.5",
     "twitchio>=3.3.3",
 ]

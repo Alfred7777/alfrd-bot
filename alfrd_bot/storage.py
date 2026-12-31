@@ -9,11 +9,15 @@ CREATE TABLE IF NOT EXISTS bot_token (
     refresh TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS channels (user_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS links (
+    user_id TEXT PRIMARY KEY,
+    minecraft_uuid TEXT NOT NULL
+);
 """
 
 
 class Storage:
-    """The bot's token and the channels it has joined, kept in SQLite."""
+    """The bot's token, joined channels and linked Minecraft accounts, kept in SQLite."""
 
     def __init__(self, connection: aiosqlite.Connection) -> None:
         self._db = connection
@@ -46,4 +50,17 @@ class Storage:
 
     async def remove_channel(self, user_id: str) -> None:
         await self._db.execute("DELETE FROM channels WHERE user_id = ?", (user_id,))
+        await self._db.commit()
+
+    async def get_link(self, user_id: str) -> str | None:
+        async with self._db.execute("SELECT minecraft_uuid FROM links WHERE user_id = ?", (user_id,)) as cursor:
+            row = await cursor.fetchone()
+        return row[0] if row else None
+
+    async def save_link(self, user_id: str, minecraft_uuid: str) -> None:
+        await self._db.execute("INSERT OR REPLACE INTO links VALUES (?, ?)", (user_id, minecraft_uuid))
+        await self._db.commit()
+
+    async def remove_link(self, user_id: str) -> None:
+        await self._db.execute("DELETE FROM links WHERE user_id = ?", (user_id,))
         await self._db.commit()

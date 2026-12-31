@@ -5,8 +5,10 @@ import twitchio
 from twitchio import eventsub
 from twitchio.ext import commands
 
+from alfrd_bot.api import StatsApi
 from alfrd_bot.components.channels import ChannelCommands
 from alfrd_bot.components.general import GeneralCommands
+from alfrd_bot.components.stats import StatsCommands
 from alfrd_bot.config import Config
 from alfrd_bot.storage import Storage
 
@@ -19,18 +21,21 @@ AUTH_URL = (
 MODERATED_TTL = 300
 NOT_MODERATED_TTL = 10
 NOTICE_INTERVAL = 30
+# Only these commands also work with "!"; other bots often use the rest, such as !join.
+CHANNEL_COMMANDS = {"elo", "session"}
 
 
 class Bot(commands.Bot):
-    def __init__(self, config: Config, storage: Storage) -> None:
+    def __init__(self, config: Config, storage: Storage, api: StatsApi) -> None:
         super().__init__(
             client_id=config.client_id,
             client_secret=config.client_secret,
             bot_id=config.bot_id,
-            prefix="+",
+            prefix=["+", "!"],
         )
         self.own_id = config.bot_id
         self.storage = storage
+        self.api = api
         self._moderated: set[str] = set()
         self._moderated_at = float("-inf")
         self._noticed_at: dict[str, float] = {}
@@ -38,6 +43,7 @@ class Bot(commands.Bot):
     async def setup_hook(self) -> None:
         await self.add_component(GeneralCommands())
         await self.add_component(ChannelCommands(self))
+        await self.add_component(StatsCommands(self))
 
         saved = await self.storage.get_token()
         if saved is None:
@@ -79,7 +85,9 @@ class Bot(commands.Bot):
         return user_id in self._moderated
 
     async def global_guard(self, ctx: commands.Context) -> bool:
-        """Block every command in channels where the bot is not a moderator."""
+        """Block every command in channels where the bot is not a moderator, and "!" for most commands."""
+        if ctx.prefix == "!" and (ctx.command is None or ctx.command.name not in CHANNEL_COMMANDS):
+            return False
         channel_id = ctx.channel.id
         if channel_id == self.own_id:
             return True

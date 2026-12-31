@@ -2,15 +2,21 @@
 
 alfrdBot is a Twitch chat bot with Minecraft speedrun statistics. Any streamer can add it to their channel.
 
-The bot is in early development: the statistics commands are not implemented yet.
+Statistics come from [MCSR Ranked](https://mcsrranked.com) and [PaceMan](https://paceman.gg).
 
 ## Commands
 
 | Command | Where | What it does |
 |---|---|---|
-| `+join` | the bot's chat | Adds the bot to your channel, where it must be a moderator |
+| `+join` | the bot's chat | Adds the bot to your channel, where it must be a moderator, and tries to link your Minecraft account |
 | `+leave` | the bot's chat | Removes the bot from your channel |
+| `+elo [nickname]`, `!elo [nickname]` | any chat with the bot | Shows MCSR Ranked statistics |
+| `+session [nickname]`, `!session [nickname]` | any chat with the bot | Shows the current PaceMan session |
+| `+link <nickname>` | any chat with the bot | Links a Minecraft account to your Twitch account |
+| `+unlink` | any chat with the bot | Removes the linked account |
 | `+ping` | any chat with the bot | Checks that the bot is running |
+
+Without a nickname, `!` commands show the streamer's account. `+` commands show the account of the person who typed them.
 
 To add the bot, type `/mod alfrdBot` in your own chat, then `+join` in the bot's chat. If the bot loses its moderator status, it stops answering commands and asks for it back.
 

@@ -18,8 +18,10 @@ STREAMER_ID = "2"
 
 def make_context(channel_id: str) -> Any:
     return SimpleNamespace(
+        prefix="+",
+        command=SimpleNamespace(name="ping"),
         channel=SimpleNamespace(id=channel_id, send_message=AsyncMock()),
-        chatter=SimpleNamespace(id=STREAMER_ID),
+        chatter=SimpleNamespace(id=STREAMER_ID, name="streamer"),
         reply=AsyncMock(),
     )
 
@@ -48,7 +50,8 @@ def test_storage_survives_reopening(tmp_path: Path) -> None:
 def test_join_and_leave_only_work_in_the_bots_chat(monkeypatch: pytest.MonkeyPatch) -> None:
     async def scenario() -> None:
         storage = await Storage.open(":memory:")
-        bot = Bot(Config(client_id="id", client_secret="secret", bot_id=BOT_ID), storage)
+        api: Any = SimpleNamespace(find_by_twitch=AsyncMock(return_value=None))
+        bot = Bot(Config(client_id="id", client_secret="secret", bot_id=BOT_ID), storage, api)
         subscribe = AsyncMock()
         monkeypatch.setattr(bot, "subscribe_websocket", subscribe)
         is_moderator = AsyncMock(return_value=True)
@@ -88,7 +91,8 @@ def test_join_and_leave_only_work_in_the_bots_chat(monkeypatch: pytest.MonkeyPat
 def test_commands_need_moderator_status(monkeypatch: pytest.MonkeyPatch) -> None:
     async def scenario() -> None:
         storage = await Storage.open(":memory:")
-        bot = Bot(Config(client_id="id", client_secret="secret", bot_id=BOT_ID), storage)
+        api: Any = SimpleNamespace(find_by_twitch=AsyncMock(return_value=None))
+        bot = Bot(Config(client_id="id", client_secret="secret", bot_id=BOT_ID), storage, api)
         clock = SimpleNamespace(now=1000.0)
         monkeypatch.setattr("alfrd_bot.bot.time", SimpleNamespace(monotonic=lambda: clock.now))
         moderated: list[str] = []
@@ -103,6 +107,11 @@ def test_commands_need_moderator_status(monkeypatch: pytest.MonkeyPatch) -> None
         monkeypatch.setattr(bot, "create_partialuser", lambda _: SimpleNamespace(fetch_moderated_channels=fetch))
 
         assert await bot.global_guard(make_context(BOT_ID))
+        exclamation = make_context(BOT_ID)
+        exclamation.prefix = "!"
+        assert not await bot.global_guard(exclamation)
+        exclamation.command.name = "elo"
+        assert await bot.global_guard(exclamation)
         assert requests == 0
 
         ctx = make_context(STREAMER_ID)
