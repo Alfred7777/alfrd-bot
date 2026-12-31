@@ -1,6 +1,6 @@
-# alfrd-bot
+# alfrdBot
 
-A Twitch chat bot with Minecraft speedrun statistics. Any streamer can add it to their channel.
+alfrdBot is a Twitch chat bot with Minecraft speedrun statistics. Any streamer can add it to their channel.
 
 The bot is in early development: the statistics commands are not implemented yet.
 
@@ -8,9 +8,11 @@ The bot is in early development: the statistics commands are not implemented yet
 
 | Command | Where | What it does |
 |---|---|---|
-| `!join` | the bot's chat | Adds the bot to your channel |
-| `!leave` | the bot's chat | Removes the bot from your channel |
-| `!ping` | any chat with the bot | Checks that the bot is running |
+| `+join` | the bot's chat | Adds the bot to your channel, where it must be a moderator |
+| `+leave` | the bot's chat | Removes the bot from your channel |
+| `+ping` | any chat with the bot | Checks that the bot is running |
+
+To add the bot, type `/mod alfrdBot` in your own chat, then `+join` in the bot's chat. If the bot loses its moderator status, it stops answering commands and asks for it back.
 
 ## Running the bot
 
