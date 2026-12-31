@@ -11,7 +11,9 @@ Statistics come from [MCSR Ranked](https://mcsrranked.com) and [PaceMan](https:/
 | `+join` | the bot's chat | Adds the bot to your channel, where it must be a moderator, and tries to link your Minecraft account |
 | `+leave` | the bot's chat | Removes the bot from your channel |
 | `+elo [nickname]`, `!elo [nickname]` | any chat with the bot | Shows MCSR Ranked statistics |
-| `+session [nickname]`, `!session [nickname]` | any chat with the bot | Shows the current PaceMan session |
+| `+session [nickname]`, `!session [nickname]` | any chat with the bot | Shows the last PaceMan session |
+| `+aa [nickname]`, `!aa [nickname]` | any chat with the bot | Shows All Advancements statistics from the last 30 days |
+| `+aasession [nickname]`, `!aasession [nickname]` | any chat with the bot | Shows the last All Advancements session |
 | `+link <nickname>` | any chat with the bot | Links a Minecraft account to your Twitch account |
 | `+unlink` | any chat with the bot | Removes the linked account |
 | `+ping` | any chat with the bot | Checks that the bot is running |

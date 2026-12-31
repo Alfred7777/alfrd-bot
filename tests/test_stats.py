@@ -5,10 +5,11 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import httpx2
+import pytest
 
-from alfrd_bot.api import Player, Session, StatsApi, parse_player
+from alfrd_bot.api import AA_SPLITS, AAStats, Player, Session, StatsApi, parse_player
 from alfrd_bot.components.channels import ChannelCommands
-from alfrd_bot.components.stats import StatsCommands, format_elo, format_session
+from alfrd_bot.components.stats import StatsCommands, format_aa, format_ago, format_elo, format_session
 from alfrd_bot.storage import Storage
 
 PLAYER = Player(
@@ -50,12 +51,14 @@ def test_format_elo() -> None:
         "🇺🇸 doogile Elo: 2514 (2541 Peak) • Netherite (#13) • W/L 359/197 (64.6%) • 568 Matches"
         " • 05:29 pb (09:07 avg) • 0.4% FF Rate • 134 Phase Points • link"
     )
+    assert "Elo: 2541 (Peak) • " in format_elo(replace(PLAYER, elo=2541), "link")
     for elo, rank in ((2000, "Netherite"), (1999, "Diamond III"), (1500, "Diamond I"), (0, "Coal I")):
         assert f" • {rank} (#13) • " in format_elo(replace(PLAYER, elo=elo), "link")
     assert format_elo(parse_player(ranked_user("uuid-2", "newbie", None)), "link") == "newbie Elo: unranked • link"
 
 
 def test_format_session() -> None:
+    assert [format_ago(s) for s in (59, 3600, 86399, 86400 * 56)] == ["0m ago", "1h ago", "23h ago", "56d ago"]
     session = Session({"nether": (17, "1:45"), "first_structure": (5, "2:43")}, 10320, 1000, 5.93, 2510.4)
     assert format_session("Skaj1", session, 1000 + 59 * 60, "short-link") == (
         "Skaj1 Session Stats (2h52m, 59m ago): • nethers: 17 (1:45 avg, 5.93 nph, 2510 rpe)"
@@ -74,7 +77,10 @@ def test_prefix_and_nickname_choose_the_player() -> None:
             get_player=AsyncMock(return_value=PLAYER),
             get_nickname=AsyncMock(side_effect=lambda uuid: f"nick-of-{uuid}"),
             shorten=AsyncMock(side_effect=lambda url: url),
-            get_session=AsyncMock(return_value=Session()),
+            get_account=AsyncMock(side_effect=lambda nickname: (f"uuid-of-{nickname}", nickname)),
+            get_session=AsyncMock(return_value=None),
+            get_aa_session=AsyncMock(return_value=None),
+            get_aa_stats=AsyncMock(return_value=None),
         )
         bot: Any = SimpleNamespace(storage=storage, api=api)
         stats: Any = StatsCommands(bot)
@@ -97,6 +103,11 @@ def test_prefix_and_nickname_choose_the_player() -> None:
             api.get_player.assert_awaited_with(expected)
             await stats.session.callback(stats, ctx, nickname)
             api.get_session.assert_awaited_with(nickname or f"nick-of-{expected}")
+            await stats.aasession.callback(stats, ctx, nickname)
+            aa_uuid = f"uuid-of-{nickname}" if nickname else expected
+            api.get_aa_session.assert_awaited_with(aa_uuid)
+            await stats.aa.callback(stats, ctx, nickname)
+            api.get_aa_stats.assert_awaited_with(aa_uuid, 30)
 
         for prefix, start in (("+", "You have no linked"), ("!", "The streamer has no linked")):
             ctx = SimpleNamespace(
@@ -105,20 +116,55 @@ def test_prefix_and_nickname_choose_the_player() -> None:
                 chatter=SimpleNamespace(id="viewer"),
                 reply=AsyncMock(),
             )
-            for command in (stats.elo, stats.session):
+            for command in (stats.elo, stats.session, stats.aa, stats.aasession):
                 await command.callback(stats, ctx)
                 assert ctx.reply.await_args.args[0].startswith(start)
 
         ctx = SimpleNamespace(reply=AsyncMock())
         api.shorten.reset_mock()
-        await stats.session.callback(stats, ctx, "idle")
-        assert ctx.reply.await_args.args[0] == "idle: no runs on PaceMan in the last 24 hours"
+        for command, message in (
+            (stats.session, "No session data found for nobody."),
+            (stats.aasession, "No AA session data found for nobody."),
+            (stats.aa, "No AA data from the last 30 days found for nobody."),
+        ):
+            await command.callback(stats, ctx, "nobody")
+            assert ctx.reply.await_args.args[0] == message
         api.shorten.assert_not_awaited()
-
-        api.get_session.return_value = None
-        await stats.session.callback(stats, ctx, "nobody")
-        assert "couldn't find" in ctx.reply.await_args.args[0]
         await storage.close()
+
+    asyncio.run(scenario())
+
+
+def test_aa_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    day = 24 * 3600 * 1000
+    now = 100 * day
+    monkeypatch.setattr("alfrd_bot.api.time", SimpleNamespace(time=lambda: now / 1000))
+    # The last session has two runs on two pages; the third run is 7 hours older and the fourth is too old.
+    ages = (2 * day, 2 * day + 5 * 3600_000, 2 * day + 12 * 3600_000, 31 * day)
+    runs = [{**dict.fromkeys(AA_SPLITS), "id": 9 - i, "lastUpdated": now - age} for i, age in enumerate(ages)]
+    for run, nether in zip(runs, (180_000, 200_000, 220_000, 1), strict=True):
+        run["nether"] = nether
+    runs[0]["finish"] = 7_754_000
+    uuid = "0562802e736e47c581b2ef095e2ed067"
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        params = request.url.params
+        assert params["uuid"] == "0562802e-736e-47c5-81b2-ef095e2ed067"
+        page = [run for run in runs if run["id"] < int(params.get("beforeId", 10))][:1]
+        return httpx2.Response(200, json={"rows": page, "hasMore": page[0]["id"] > 6, "nextCursor": page[0]["id"]})
+
+    async def scenario() -> None:
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(respond)) as client:
+            api = StatsApi(client)
+            session = await api.get_aa_session(uuid)
+            month = await api.get_aa_stats(uuid, 30)
+            assert await api.get_aa_stats(uuid, 1) is None
+        assert session is not None
+        assert session == AAStats({"nether": (2, 190_000), "finish": (1, 7_754_000)}, (now - 2 * day) // 1000)
+        assert month and month.splits["nether"] == (3, 200_000)
+        assert format_aa("X AA Session Stats (2d ago)", session, "link") == (
+            "X AA Session Stats (2d ago): • nethers: 2 (3:10 avg) • finishes: 1 (2:09:14 avg) • link"
+        )
 
     asyncio.run(scenario())
 

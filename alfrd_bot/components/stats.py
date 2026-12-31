@@ -8,7 +8,7 @@ from urllib.parse import quote
 import httpx2
 from twitchio.ext import commands
 
-from alfrd_bot.api import Player, Session
+from alfrd_bot.api import AAStats, Player, Session
 
 if TYPE_CHECKING:
     from alfrd_bot.bot import Bot
@@ -23,6 +23,17 @@ SPLIT_LABELS = {
     "end": "end enters",
     "finish": "finishes",
 }
+AA_SPLIT_LABELS = {
+    "nether": "nethers",
+    "bastion": "bastions",
+    "fortress": "fortresses",
+    "stronghold": "strongholds",
+    "end": "end enters",
+    "elytra": "elytras",
+    "credits": "end exits",
+    "finish": "finishes",
+}
+AA_DAYS = 30
 # Lowest elo of each rank, from the highest rank.
 RANKS = (
     (2000, "Netherite"),
@@ -59,7 +70,10 @@ def format_elo(player: Player, url: str) -> str:
     if player.elo is None:
         parts = [f"{name} Elo: unranked"]
     else:
-        parts = [f"{name} Elo: {player.elo}" + (f" ({player.peak_elo} Peak)" if player.peak_elo else "")]
+        peak = ""
+        if player.peak_elo:
+            peak = " (Peak)" if player.peak_elo == player.elo else f" ({player.peak_elo} Peak)"
+        parts = [f"{name} Elo: {player.elo}{peak}"]
         rank = next(name for lowest, name in RANKS if player.elo >= lowest)
         parts.append(rank + (f" (#{player.rank})" if player.rank else ""))
     if games := player.wins + player.losses:
@@ -77,12 +91,32 @@ def format_elo(player: Player, url: str) -> str:
     return " • ".join(parts)
 
 
+def format_ago(seconds: float) -> str:
+    minutes = max(0, int(seconds)) // 60
+    if minutes < 60:
+        return f"{minutes}m ago"
+    hours = minutes // 60
+    return f"{hours}h ago" if hours < 24 else f"{hours // 24}d ago"
+
+
+def format_split_time(milliseconds: int) -> str:
+    minutes, seconds = divmod(milliseconds // 1000, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
+
+
+def format_aa(title: str, stats: AAStats, url: str) -> str:
+    parts = [f"{title}:"]
+    for split, (count, average) in stats.splits.items():
+        parts.append(f"{AA_SPLIT_LABELS[split]}: {count} ({format_split_time(average)} avg)")
+    parts.append(url)
+    return " • ".join(parts)
+
+
 def format_session(nickname: str, session: Session, now: float, url: str) -> str:
     hours, minutes = divmod(session.active_seconds // 60, 60)
-    ago = max(0, int(now - session.last_run_at)) // 60
-    last_run = f"{ago // 60}h ago" if ago >= 60 else f"{ago}m ago"
-
-    parts = [f"{nickname} Session Stats ({hours}h{minutes:02}m, {last_run}):"]
+    ago = format_ago(now - session.last_run_at)
+    parts = [f"{nickname} Session Stats ({hours}h{minutes:02}m, {ago}):"]
     for split, (count, average) in session.splits.items():
         details = f"{average} avg"
         if split == "nether":
@@ -116,6 +150,25 @@ class StatsCommands(commands.Component):
             await ctx.reply(missing)
         return uuid
 
+    async def _get_account(self, ctx: commands.Context, nickname: str | None) -> tuple[str, str] | None:
+        """Get the UUID and nickname of a given or linked Minecraft account, or tell the chat why there is none."""
+        try:
+            if nickname:
+                account = await self.bot.api.get_account(nickname)
+            else:
+                uuid = await self._get_linked_uuid(ctx)
+                if uuid is None:
+                    return None
+                name = await self.bot.api.get_nickname(uuid)
+                account = (uuid, name) if name else None
+        except httpx2.HTTPError as error:
+            LOGGER.error("Mojang request failed: %r", error)
+            await ctx.reply("Minecraft services are not responding. Try again later.")
+            return None
+        if account is None:
+            await ctx.reply("I couldn't find that Minecraft account.")
+        return account
+
     @commands.command()
     @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
     async def elo(self, ctx: commands.Context, nickname: str | None = None) -> None:
@@ -138,27 +191,65 @@ class StatsCommands(commands.Component):
     @commands.command()
     @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
     async def session(self, ctx: commands.Context, nickname: str | None = None) -> None:
-        """Show the current PaceMan session of a player."""
-        uuid = None if nickname else await self._get_linked_uuid(ctx)
-        if nickname is None and uuid is None:
-            return
+        """Show the last PaceMan session of a player."""
+        if nickname is None:
+            # Links store UUIDs, but PaceMan needs the current nickname.
+            account = await self._get_account(ctx, None)
+            if account is None:
+                return
+            nickname = account[1]
         try:
-            if uuid:
-                # Links store UUIDs, but PaceMan needs the current nickname.
-                nickname = await self.bot.api.get_nickname(uuid)
-            session = await self.bot.api.get_session(nickname) if nickname else None
+            session = await self.bot.api.get_session(nickname)
         except httpx2.HTTPError as error:
-            LOGGER.error("PaceMan or Mojang request failed: %r", error)
+            LOGGER.error("PaceMan request failed: %r", error)
             await ctx.reply("PaceMan is not responding. Try again later.")
             return
-        if nickname is None or session is None:
-            await ctx.reply("I couldn't find that player on PaceMan.")
-            return
-        if not session.splits:
-            await ctx.reply(f"{nickname}: no runs on PaceMan in the last 24 hours")
+        if session is None:
+            await ctx.reply(f"No session data found for {nickname}.")
             return
         url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{quote(nickname, safe='')}")
         await ctx.reply(format_session(nickname, session, time.time(), url))
+
+    @commands.command()
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def aasession(self, ctx: commands.Context, nickname: str | None = None) -> None:
+        """Show the last All Advancements session of a player."""
+        account = await self._get_account(ctx, nickname)
+        if account is None:
+            return
+        uuid, name = account
+        try:
+            stats = await self.bot.api.get_aa_session(uuid)
+        except httpx2.HTTPError as error:
+            LOGGER.error("PaceMan request failed: %r", error)
+            await ctx.reply("PaceMan is not responding. Try again later.")
+            return
+        if stats is None:
+            await ctx.reply(f"No AA session data found for {name}.")
+            return
+        url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{name}/aa")
+        ago = format_ago(time.time() - stats.last_run_at)
+        await ctx.reply(format_aa(f"{name} AA Session Stats ({ago})", stats, url))
+
+    @commands.command()
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def aa(self, ctx: commands.Context, nickname: str | None = None) -> None:
+        """Show the All Advancements statistics of a player from the last 30 days."""
+        account = await self._get_account(ctx, nickname)
+        if account is None:
+            return
+        uuid, name = account
+        try:
+            stats = await self.bot.api.get_aa_stats(uuid, AA_DAYS)
+        except httpx2.HTTPError as error:
+            LOGGER.error("PaceMan request failed: %r", error)
+            await ctx.reply("PaceMan is not responding. Try again later.")
+            return
+        if stats is None:
+            await ctx.reply(f"No AA data from the last {AA_DAYS} days found for {name}.")
+            return
+        url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{name}/aa")
+        await ctx.reply(format_aa(f"{name} AA Stats (last {AA_DAYS} days)", stats, url))
 
     @commands.command()
     @commands.cooldown(rate=1, per=5)
@@ -167,14 +258,8 @@ class StatsCommands(commands.Component):
         if nickname is None:
             await ctx.reply("Type +link <Minecraft nickname>.")
             return
-        try:
-            account = await self.bot.api.get_account(nickname)
-        except httpx2.HTTPError as error:
-            LOGGER.error("Mojang request failed: %r", error)
-            await ctx.reply("Minecraft services are not responding. Try again later.")
-            return
+        account = await self._get_account(ctx, nickname)
         if account is None:
-            await ctx.reply("I couldn't find that Minecraft account.")
             return
         uuid, name = account
         await self.bot.storage.save_link(ctx.chatter.id, uuid)

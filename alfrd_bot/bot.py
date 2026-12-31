@@ -22,7 +22,7 @@ MODERATED_TTL = 300
 NOT_MODERATED_TTL = 10
 NOTICE_INTERVAL = 30
 # Only these commands also work with "!"; other bots often use the rest, such as !join.
-CHANNEL_COMMANDS = {"elo", "session"}
+CHANNEL_COMMANDS = {"elo", "session", "aa", "aasession"}
 
 
 class Bot(commands.Bot):

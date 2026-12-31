@@ -1,8 +1,11 @@
 import asyncio
 import logging
-from dataclasses import dataclass, field
+import time
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -11,6 +14,11 @@ RANKED_URL = "https://api.mcsrranked.com"
 MOJANG_URL = "https://api.minecraftservices.com"
 PACEMAN_URL = "https://paceman.gg/stats/api"
 SPLITS = ("nether", "first_structure", "second_structure", "first_portal", "stronghold", "end", "finish")
+AA_SPLITS = ("nether", "bastion", "fortress", "stronghold", "end", "elytra", "credits", "finish")
+# A longer break, in hours, starts a new session.
+SESSION_BREAK = 6
+# Longer than PaceMan exists, so the last session is found however old it is.
+ALL_HOURS = 99999
 
 
 @dataclass(frozen=True)
@@ -35,15 +43,24 @@ class Player:
 
 @dataclass(frozen=True)
 class Session:
-    """A PaceMan session: runs from the last 24 hours without a break longer than 6 hours."""
+    """The last PaceMan session of a player."""
 
     # Split name -> (number of runs that reached it, average time), only for splits that were reached.
-    splits: dict[str, tuple[int, str]] = field(default_factory=dict)
+    splits: dict[str, tuple[int, str]]
     # Playing time without breaks; nethers_per_hour is counted from it.
-    active_seconds: int = 0
-    last_run_at: int = 0
-    nethers_per_hour: float = 0
-    resets_per_enter: float | None = None
+    active_seconds: int
+    last_run_at: int
+    nethers_per_hour: float
+    resets_per_enter: float | None
+
+
+@dataclass(frozen=True)
+class AAStats:
+    """All Advancements runs of a player."""
+
+    # Split name -> (number of runs that reached it, average time in milliseconds), only for reached splits.
+    splits: dict[str, tuple[int, int]]
+    last_run_at: int
 
 
 def parse_player(data: dict[str, Any]) -> Player:
@@ -67,6 +84,17 @@ def parse_player(data: dict[str, Any]) -> Player:
         average_time_ms=season["completionTime"]["ranked"] // completions if completions else None,
         phase_points=result["last"]["phasePoint"] if result else None,
     )
+
+
+def summarize_aa_runs(runs: list[dict[str, Any]]) -> AAStats | None:
+    """Summarize runs ordered from the newest."""
+    if not runs:
+        return None
+    splits = {}
+    for split in AA_SPLITS:
+        if times := [run[split] for run in runs if run[split] is not None]:
+            splits[split] = (len(times), sum(times) // len(times))
+    return AAStats(splits=splits, last_run_at=runs[0]["lastUpdated"] // 1000)
 
 
 class StatsApi:
@@ -104,24 +132,26 @@ class StatsApi:
         return response.json()["name"]
 
     async def _get_paceman(self, endpoint: str, name: str, **params: int) -> Any:
-        params_all = {"name": name, "hours": 24, "hoursBetween": 6, **params}
-        response = await self._client.get(f"{PACEMAN_URL}/{endpoint}/", params=params_all)
+        response = await self._client.get(f"{PACEMAN_URL}/{endpoint}/", params={"name": name, **params})
+        if response.status_code in (429, 503):
+            # PaceMan limits simultaneous requests and asks to retry shortly.
+            await asyncio.sleep(1)
+            response = await self._client.get(f"{PACEMAN_URL}/{endpoint}/", params={"name": name, **params})
         if response.status_code == 404:
             return None
         response.raise_for_status()
         return response.json()
 
     async def get_session(self, name: str) -> Session | None:
-        """Get the current PaceMan session of a player by Minecraft nickname or Twitch name."""
+        """Get the last PaceMan session of a player by Minecraft nickname or Twitch name."""
+        period = {"hours": ALL_HOURS, "hoursBetween": SESSION_BREAK}
         stats, nethers, runs = await asyncio.gather(
-            self._get_paceman("getSessionStats", name),
-            self._get_paceman("getNPH", name),
-            self._get_paceman("getRecentRuns", name, limit=1),
+            self._get_paceman("getSessionStats", name, **period),
+            self._get_paceman("getNPH", name, **period),
+            self._get_paceman("getRecentRuns", name, limit=1, **period),
         )
-        if stats is None or nethers is None or runs is None:
+        if not stats or not nethers or not runs or not stats["nether"]["count"]:
             return None
-        if not runs or not stats["nether"]["count"]:
-            return Session()
         return Session(
             splits={split: (stats[split]["count"], stats[split]["avg"]) for split in SPLITS if stats[split]["count"]},
             active_seconds=(nethers["playtime"] + nethers["walltime"]) // 1000,
@@ -129,6 +159,38 @@ class StatsApi:
             nethers_per_hour=nethers["rnph"],
             resets_per_enter=nethers["rpe"],
         )
+
+    async def _iter_aa_runs(self, uuid: str) -> AsyncIterator[dict[str, Any]]:
+        """Iterate over the All Advancements runs of a player from the newest, loading pages when needed."""
+        params: dict[str, str | int] = {"uuid": str(UUID(uuid)), "limit": 100}
+        while True:
+            response = await self._client.get(f"{PACEMAN_URL}/getAAPlayerRuns/", params=params)
+            response.raise_for_status()
+            page = response.json()
+            for run in page["rows"]:
+                yield run
+            if not page["hasMore"]:
+                return
+            params["beforeId"] = page["nextCursor"]
+
+    async def get_aa_session(self, uuid: str) -> AAStats | None:
+        """Get the last All Advancements session of a player."""
+        runs: list[dict[str, Any]] = []
+        async for run in self._iter_aa_runs(uuid):
+            if runs and runs[-1]["lastUpdated"] - run["lastUpdated"] > SESSION_BREAK * 3600 * 1000:
+                break
+            runs.append(run)
+        return summarize_aa_runs(runs)
+
+    async def get_aa_stats(self, uuid: str, days: int) -> AAStats | None:
+        """Get the All Advancements statistics of a player from the last days."""
+        since = (time.time() - days * 24 * 3600) * 1000
+        runs: list[dict[str, Any]] = []
+        async for run in self._iter_aa_runs(uuid):
+            if run["lastUpdated"] < since:
+                break
+            runs.append(run)
+        return summarize_aa_runs(runs)
 
     async def shorten(self, url: str) -> str:
         """Shorten a link with is.gd. When that fails, return the full link instead of raising."""
