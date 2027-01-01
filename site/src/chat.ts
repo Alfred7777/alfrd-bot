@@ -7,6 +7,7 @@ import moderator from "./assets/badges/moderator.png";
 import aga from "./assets/emotes/aga.webp";
 import clueless from "./assets/emotes/Clueless.webp";
 import egg from "./assets/emotes/egg.webp";
+import ez from "./assets/emotes/EZ.webp";
 import hiiiStill from "./assets/emotes/hiii-static.webp";
 import hiii from "./assets/emotes/hiii.webp";
 import letsgoStill from "./assets/emotes/LETSGO-static.webp";
@@ -15,6 +16,7 @@ import patsStill from "./assets/emotes/pats-static.webp";
 import pats from "./assets/emotes/pats.webp";
 import paus from "./assets/emotes/paus.webp";
 import peepoHappy from "./assets/emotes/peepoHappy.webp";
+import peepoSad from "./assets/emotes/peepoSad.webp";
 import prayge from "./assets/emotes/Prayge.webp";
 
 export const badges = {
@@ -26,6 +28,7 @@ export const badges = {
 /** 7TV emotes, which replace these words in messages. Animated ones also have a still picture for reduced motion. */
 export const emotes: Record<string, { image: ImageMetadata; still?: ImageMetadata }> = {
   Clueless: { image: clueless },
+  EZ: { image: ez },
   LETSGO: { image: letsgo, still: letsgoStill },
   Prayge: { image: prayge },
   aga: { image: aga },
@@ -34,6 +37,7 @@ export const emotes: Record<string, { image: ImageMetadata; still?: ImageMetadat
   pats: { image: pats, still: patsStill },
   paus: { image: paus },
   peepoHappy: { image: peepoHappy },
+  peepoSad: { image: peepoSad },
 };
 
 /** People in the chats, with their Twitch name colors and badges. */

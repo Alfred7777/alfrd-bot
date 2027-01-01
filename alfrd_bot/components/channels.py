@@ -28,7 +28,9 @@ class ChannelCommands(commands.Component):
             return player.nickname
         return None
 
-    @commands.command()
+    @commands.command(
+        extras={"details": "Works only in the bot's chat. First type `/mod alfrdBot` in your own chat."},
+    )
     @commands.cooldown(rate=1, per=10)
     async def join(self, ctx: commands.Context) -> None:
         """Add the bot to your channel."""
@@ -59,7 +61,7 @@ class ChannelCommands(commands.Component):
                 account = "I couldn't find your Minecraft account. Type +link <nickname> to add it."
         await ctx.reply(f"I'm in your channel now. {account}")
 
-    @commands.command()
+    @commands.command(extras={"details": "Works only in the bot's chat."})
     @commands.cooldown(rate=1, per=10)
     async def leave(self, ctx: commands.Context) -> None:
         """Remove the bot from your channel."""

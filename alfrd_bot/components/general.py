@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from alfrd_bot.bot import Bot
 
 LOGGER = logging.getLogger(__name__)
+COMMANDS_URL = "https://bot.alfrd.foo/commands/"
 GIT_DIR = Path(__file__).parents[2] / ".git"
 
 
@@ -39,6 +40,12 @@ class GeneralCommands(commands.Component):
         self._started_at = time.monotonic()
         # Read once, so it stays the commit that is running after the files are updated.
         self._commit = read_commit(GIT_DIR)
+
+    @commands.command(aliases=["commands", "command", "cmds", "cmd", "commandlist", "docs", "documentation", "guide"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def help(self, ctx: commands.Context) -> None:
+        """Show a link to the list of commands."""
+        await ctx.reply(f"All my commands: {COMMANDS_URL}")
 
     @commands.command()
     @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)

@@ -1,0 +1,126 @@
+---
+import groups from "../../../commands.json";
+import ChatMessage from "../components/ChatMessage.astro";
+import Footer from "../components/Footer.astro";
+import FormattedText from "../components/FormattedText.astro";
+import Header from "../components/Header.astro";
+import Base from "../layouts/Base.astro";
+
+const sections = groups.map(({ title, commands }) => ({
+  title,
+  commands,
+  id: title.toLowerCase().replaceAll(" ", "-"),
+}));
+const questions = [
+  {
+    question: "Why does the bot have to be a moderator?",
+    answer:
+      "Twitch limits how many channels a bot can join where it isn't a moderator. alfrdBot only reads and answers chat. It never deletes messages, times out or bans anyone.",
+  },
+  {
+    question: "It shows the wrong Minecraft account. How do I change it?",
+    answer: "Type `+link <nickname>` in any chat with the bot. The new account replaces the old one.",
+  },
+  {
+    question: "Why doesn't it answer?",
+    answer:
+      "Check that it's still a moderator, or type `/mod alfrdBot` again. Commands that don't show stats work only with +, for example `+link`.",
+  },
+  {
+    question: "Where do the stats come from?",
+    answer: "From MCSR Ranked and PaceMan. If a run isn't on PaceMan, the bot can't see it either.",
+  },
+];
+const row = "group border-t border-line last:border-b";
+const summary =
+  "flex cursor-pointer list-none items-start gap-4 py-4 hover:text-accent [&::-webkit-details-marker]:hidden";
+const heading = "text-3xl font-bold tracking-tight";
+---
+
+<Base title="alfrdBot: commands" description="Every alfrdBot command, with examples of its replies.">
+  <Header href="/" label="Add the bot" />
+  <div class="mx-auto max-w-7xl px-5 pb-12 lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-16">
+    <nav
+      class="sticky top-8 mt-16 flex flex-col self-start text-muted max-lg:hidden"
+      aria-label="On this page"
+    >
+      {
+        sections.map(({ title, id }) => (
+          <a href={`#${id}`} class="py-1 hover:text-text">
+            {title}
+          </a>
+        ))
+      }
+      <a href="#questions" class="py-1 hover:text-text">Questions</a>
+    </nav>
+    <main class="pt-4 lg:pt-12">
+      <h1 class="text-4xl font-bold tracking-tight sm:text-6xl">Commands</h1>
+      <dl class="mt-8 grid gap-x-4 gap-y-2 text-xl sm:grid-cols-[auto_1fr]">
+        <dt class="font-mono font-bold text-accent">!elo</dt>
+        <dd class="text-muted max-sm:mb-2">shows the streamer's stats.</dd>
+        <dt class="font-mono font-bold text-accent">+elo</dt>
+        <dd class="text-muted max-sm:mb-2">shows your own stats.</dd>
+        <dt class="font-mono font-bold text-accent">!elo &lt;nickname&gt;</dt>
+        <dd class="text-muted">shows anyone's stats.</dd>
+      </dl>
+      <p class="mt-4 max-w-160 text-muted">
+        Every command with ! works the same way with +. Parts in [brackets] are optional. Open a command to see an example
+        with made-up stats.
+      </p>
+
+      {
+        sections.map(({ title, id, commands }) => (
+          <section class="pt-12 lg:pt-16" aria-labelledby={id}>
+            <h2 {id} class={`${heading} mb-6 scroll-mt-8`}>
+              {title}
+            </h2>
+            {commands.map(({ syntax, description, details, in_bot_chat, aliases, example, reply }) => {
+              const channel = in_bot_chat ? "alfrdBot" : "Alfred77";
+              const from = example.startsWith("!") ? "skaj1_" : "Alfred77";
+              return (
+                <details class={row}>
+                  <summary class={summary}>
+                    <div class="grid min-w-0 flex-1 gap-x-8 gap-y-1 md:grid-cols-[20rem_minmax(0,1fr)]">
+                      <code class="font-bold wrap-anywhere">{syntax}</code>
+                      <p class="text-muted">{description}</p>
+                    </div>
+                    <svg viewBox="0 0 16 16" class="mt-1 size-4 shrink-0 group-open:rotate-180" aria-hidden="true">
+                      <path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" />
+                    </svg>
+                  </summary>
+                  <div class="space-y-4 pb-6">
+                    {details && <p class="max-w-160 leading-8"><FormattedText text={details} /></p>}
+                    <div class="space-y-2 rounded-xl border border-line bg-surface p-5">
+                      <ChatMessage {channel} {from} text={example} />
+                      <ChatMessage {channel} from="alfrdBot" text={reply} replyTo={{ from, text: example }} />
+                    </div>
+                    {aliases.length > 0 && (
+                      <p class="text-sm text-muted">
+                        Other names: <code>{aliases.join(", ")}</code>
+                      </p>
+                    )}
+                  </div>
+                </details>
+              );
+            })}
+          </section>
+        ))
+      }
+
+      <section class="pt-12 lg:pt-16" aria-labelledby="questions">
+        <h2 id="questions" class={`${heading} mb-6 scroll-mt-8`}>Questions</h2>
+        <dl class="grid gap-8 md:grid-cols-2">
+          {
+            questions.map(({ question, answer }) => (
+              <div>
+                <dt class="font-bold">{question}</dt>
+                <dd class="mt-1 leading-8 text-muted"><FormattedText text={answer} /></dd>
+              </div>
+            ))
+          }
+        </dl>
+      </section>
+    </main>
+  </div>
+  <Footer />
+</Base>

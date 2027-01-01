@@ -25,7 +25,7 @@ line-length = 120
 extend-select = ["I", "UP", "B"]
 
 [tool.pyright]
-include = ["alfrd_bot", "tests"]
+include = ["alfrd_bot", "scripts", "tests"]
 venvPath = "."
 venv = ".venv"
 

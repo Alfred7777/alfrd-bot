@@ -29,36 +29,4 @@ const button = "flex h-12 items-center justify-center rounded-lg px-4 font-bold 
       Copy and open bot's chat
     </a>
   </div>
-  <p class="sr-only" role="status" id="copy-status"></p>
 </div>
-
-<script>
-  const status = document.getElementById("copy-status")!;
-
-  for (const button of document.querySelectorAll<HTMLElement>("[data-copy]")) {
-    // A button with an icon changes only its label.
-    const target = button.querySelector("[data-copy-label]") ?? button;
-    const label = target.textContent;
-    const command = button.dataset.copy!;
-    let timer = 0;
-    button.addEventListener("click", async () => {
-      // Keep the width, so the button does not jump when its text changes.
-      button.style.minWidth = `${button.offsetWidth}px`;
-      try {
-        await navigator.clipboard.writeText(command);
-        target.textContent = "Copied";
-        status.textContent = `Copied ${command}`;
-      } catch {
-        // The browser can block the clipboard, and the command is short enough to type.
-        target.textContent = "Type it";
-        status.textContent = `Could not copy. Type ${command}`;
-      }
-      clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        target.textContent = label;
-        button.style.minWidth = "";
-        status.textContent = "";
-      }, 2000);
-    });
-  }
-</script>

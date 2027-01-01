@@ -1,0 +1,22 @@
+---
+import Head from "../components/drawings/Head.astro";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import Base from "../layouts/Base.astro";
+
+const link = "font-bold text-accent underline underline-offset-4 hover:text-text";
+---
+
+<Base title="alfrdBot: page not found" description="There is no page at this address.">
+  <div class="flex min-h-svh flex-col">
+    <Header href="/commands/" label="Commands" />
+    <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-center px-5 py-12 text-center">
+      <Head class="h-28" />
+      <h1 class="mt-8 text-4xl font-bold tracking-tight text-balance sm:text-6xl">There's no page here.</h1>
+      <p class="mt-5 text-xl text-balance text-muted">
+        You can <a href="/" class={link}>add the bot</a> or <a href="/commands/" class={link}>see its commands</a>.
+      </p>
+    </main>
+    <Footer />
+  </div>
+</Base>

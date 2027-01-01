@@ -82,4 +82,5 @@ These work only with `+`.
 | ------------------ | -------------------------------------------------------------------------------- |
 | `+link <nickname>` | Links a Minecraft account to your Twitch account                                 |
 | `+unlink`          | Removes the linked account                                                       |
+| `+help`            | Shows a link to the list of commands, also as `+commands` or `+docs`             |
 | `+ping`            | Shows the response time of Twitch, uptime, number of channels and running commit |

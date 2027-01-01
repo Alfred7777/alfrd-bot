@@ -453,7 +453,7 @@ class StatsCommands(commands.Component):
         return nicknames, season
 
     @commands.command(aliases=["ranked", "mcsr"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def elo(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show Ranked statistics of a player."""
         player = await self._get_player(ctx, nickname)
@@ -462,8 +462,8 @@ class StatsCommands(commands.Component):
         url = await self.bot.api.shorten(f"https://mcsrranked.com/stats/{player.nickname}")
         await ctx.reply(format_elo(player, url))
 
-    @commands.command(aliases=["weeklyrace"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.command(aliases=["weeklyrace"], extras={"details": "Only the best 50 players have a place."})
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def race(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the leader of the Weekly Race and the result of a player."""
         try:
@@ -486,8 +486,18 @@ class StatsCommands(commands.Component):
             nickname = await self._get_linked_nickname(uuid)
         await ctx.reply(format_race(race, place, nickname, time.time()))
 
-    @commands.command(aliases=["leaderboard", "rankedleaderboard", "rankedlb"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.command(
+        aliases=["leaderboard", "rankedleaderboard", "rankedlb"],
+        extras={
+            "usage": "[phase|predicted|record] [country:us] [season:12]",
+            "details": (
+                "On its own it shows elo. Add `phase` for phase points, `predicted` for predicted phase "
+                "points, or `record` for the fastest runs. A country works with all of them except `record`, "
+                "and a season with all except `predicted`."
+            ),
+        },
+    )
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def lb(self, ctx: commands.Context, *args: str) -> None:
         """Show the elo or phase points leaderboard of a season, or the fastest runs of all time or a season."""
         parsed = await self._split_season(ctx, args)
@@ -540,8 +550,14 @@ class StatsCommands(commands.Component):
         verb = "has" if len(missing) == 1 else "have"
         await ctx.reply(f"{' and '.join(missing)} {verb} no MCSR Ranked profile. FeelsDankMan")
 
-    @commands.command(aliases=["matchrecord"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.command(
+        aliases=["matchrecord"],
+        extras={
+            "usage": "<nickname> [nickname] [season:12]",
+            "details": "Shows the current season unless you pick another one.",
+        },
+    )
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def record(self, ctx: commands.Context, *args: str) -> None:
         """Show the Ranked match record between two players, or between the linked account and a player."""
         parsed = await self._split_season(ctx, args)
@@ -570,8 +586,14 @@ class StatsCommands(commands.Component):
             return
         await ctx.reply(format_versus(versus, season))
 
-    @commands.command(aliases=["avg"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.command(
+        aliases=["avg"],
+        extras={
+            "usage": "[nickname] [season:12]",
+            "details": "Shows the current season unless you pick another one.",
+        },
+    )
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def average(self, ctx: commands.Context, *args: str) -> None:
         """Show the average Ranked completion time of a player, overall and for each seed and bastion type."""
         parsed = await self._split_season(ctx, args)
@@ -592,8 +614,14 @@ class StatsCommands(commands.Component):
             return
         await ctx.reply(format_average(player.nickname, completions))
 
-    @commands.command(aliases=["wl"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.command(
+        aliases=["wl"],
+        extras={
+            "usage": "[nickname] [season:12]",
+            "details": "Shows the current season unless you pick another one.",
+        },
+    )
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def winrate(self, ctx: commands.Context, *args: str) -> None:
         """Show the percentage of Ranked matches a player won, overall and for each seed and bastion type."""
         parsed = await self._split_season(ctx, args)
@@ -614,7 +642,7 @@ class StatsCommands(commands.Component):
         await ctx.reply(format_winrate(player, matches))
 
     @commands.command()
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def today(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the Ranked statistics of a player from the last 12 hours."""
         player = await self._get_player(ctx, nickname)
@@ -633,7 +661,7 @@ class StatsCommands(commands.Component):
         await ctx.reply(format_today(player, matches))
 
     @commands.command(aliases=["rankedmatch"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def lastmatch(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the last Ranked match of a player."""
         player = await self._get_player(ctx, nickname)
@@ -650,8 +678,8 @@ class StatsCommands(commands.Component):
         url = await self.bot.api.shorten(f"https://mcsrranked.com/stats/{player.nickname}/{match.id}")
         await ctx.reply(format_match(match, time.time(), url))
 
-    @commands.command()
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.command(extras={"details": "A break longer than 6 hours starts a new session."})
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def session(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the last PaceMan session of a player."""
         found = await self._get_session(ctx, nickname)
@@ -662,7 +690,7 @@ class StatsCommands(commands.Component):
         await ctx.reply(format_session(name, session, time.time(), url))
 
     @commands.command()
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def nethers(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the number of nethers in the last PaceMan session of a player."""
         found = await self._get_session(ctx, nickname)
@@ -670,37 +698,37 @@ class StatsCommands(commands.Component):
             await ctx.reply(format_nethers(*found, time.time()))
 
     @commands.command(aliases=["lastpace", "previouspace", "previousfort"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def lastfort(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the last PaceMan run of a player that entered the second structure."""
         await self._show_run(ctx, nickname, "Second Structure", self.bot.api.get_last_fort)
 
     @commands.command()
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def lastnether(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the last PaceMan run of a player that entered the nether."""
         await self._show_run(ctx, nickname, "Nether", self.bot.api.get_last_nether)
 
     @commands.command(aliases=["dailyrecord"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def daily(self, ctx: commands.Context) -> None:
         """Show the fastest PaceMan completion of the last 24 hours."""
         await self._show_paceman_record(ctx, "PaceMan Daily Record (last 24 hours)", 1)
 
     @commands.command(aliases=["weeklyrecord"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def weekly(self, ctx: commands.Context) -> None:
         """Show the fastest PaceMan completion of the last 7 days."""
         await self._show_paceman_record(ctx, "PaceMan Weekly Record (last 7 days)", 7)
 
     @commands.command(aliases=["monthlyrecord"])
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def monthly(self, ctx: commands.Context) -> None:
         """Show the fastest PaceMan completion of the last 30 days."""
         await self._show_paceman_record(ctx, "PaceMan Monthly Record (last 30 days)", 30)
 
     @commands.command()
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def aasession(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the last All Advancements session of a player."""
         account = await self._get_account(ctx, nickname)
@@ -721,7 +749,7 @@ class StatsCommands(commands.Component):
         await ctx.reply(format_aa(f"{name} AA Session Stats ({ago})", stats, url))
 
     @commands.command()
-    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
     async def aa(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the All Advancements statistics of a player from the last 30 days."""
         account = await self._get_account(ctx, nickname)
@@ -740,7 +768,13 @@ class StatsCommands(commands.Component):
         url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{name}/aa")
         await ctx.reply(format_aa(f"{name} AA Stats (last {AA_DAYS} days)", stats, url))
 
-    @commands.command(aliases=["linkaccount"])
+    @commands.command(
+        aliases=["linkaccount"],
+        extras={
+            "usage": "<nickname>",
+            "details": "It replaces the account that was linked before.",
+        },
+    )
     @commands.cooldown(rate=1, per=5)
     async def link(self, ctx: commands.Context, *args: str) -> None:
         """Link a Minecraft account to your Twitch account."""

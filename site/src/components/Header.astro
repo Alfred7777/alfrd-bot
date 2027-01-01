@@ -1,0 +1,24 @@
+---
+import Head from "./drawings/Head.astro";
+
+interface Props {
+  /** The page that the button opens. */
+  href: string;
+  label: string;
+}
+
+const { href, label } = Astro.props;
+---
+
+<header class="relative z-10 mx-auto flex h-20 w-full max-w-7xl items-center justify-between px-5">
+  <a href="/" class="flex items-center gap-3 text-xl font-bold">
+    <Head class="h-8" />
+    alfrdBot
+  </a>
+  <a
+    {href}
+    class="flex h-12 items-center rounded-lg border-2 border-accent px-5 font-bold text-accent hover:bg-accent hover:text-bg"
+  >
+    {label}
+  </a>
+</header>

@@ -1,0 +1,290 @@
+[
+  {
+    "title": "MCSR Ranked",
+    "commands": [
+      {
+        "name": "elo",
+        "syntax": "!elo [nickname]",
+        "description": "Show Ranked statistics of a player.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [
+          "!ranked",
+          "!mcsr"
+        ],
+        "example": "!elo",
+        "reply": "🇵🇱 Alfred7890 Elo: 1523 (1580 Peak) • Diamond I (#312) • W/L 43/37 (53.8%) • 80 Matches • 9:20 pb (11:49 avg) • 6.2% FF Rate • 12 Phase Points • https://is.gd/example"
+      },
+      {
+        "name": "today",
+        "syntax": "!today [nickname]",
+        "description": "Show the Ranked statistics of a player from the last 12 hours.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [],
+        "example": "!today",
+        "reply": "#312 Alfred7890 12h Ranked Stats • Elo: 1523 (+1) • W/L 5/4 (55.6%) • 10:36.8 avg • 11.1% FF Rate"
+      },
+      {
+        "name": "lastmatch",
+        "syntax": "!lastmatch [nickname]",
+        "description": "Show the last Ranked match of a player.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [
+          "!rankedmatch"
+        ],
+        "example": "!lastmatch",
+        "reply": "Ranked Match Stats (2h ago) • #312 Alfred7890 (1523) VS #419 Skaj1 (1406) • Winner: Alfred7890 (Finished at 9:20) • Elo Change: Alfred7890 +17 → 1523 | Skaj1 -17 → 1406 • Seed Type: VILLAGE -> BRIDGE • https://is.gd/example"
+      },
+      {
+        "name": "average",
+        "syntax": "!average [nickname] [season:12]",
+        "description": "Show the average Ranked completion time of a player, overall and for each seed and bastion type.",
+        "details": "Shows the current season unless you pick another one.",
+        "in_bot_chat": false,
+        "aliases": [
+          "!avg"
+        ],
+        "example": "!average",
+        "reply": "Alfred7890 Overall Average: 11:49.2 (37 completions) | VILLAGE: 12:23 • RP: 12:38 • BT: 11:25 • SHIP: 10:56 • TEMPLE: 11:36 | BRIDGE: 11:25 • TREASURE: 11:51 • HOUSING: 12:19 • STABLES: 11:43"
+      },
+      {
+        "name": "winrate",
+        "syntax": "!winrate [nickname] [season:12]",
+        "description": "Show the percentage of Ranked matches a player won, overall and for each seed and bastion type.",
+        "details": "Shows the current season unless you pick another one.",
+        "in_bot_chat": false,
+        "aliases": [
+          "!wl"
+        ],
+        "example": "!winrate",
+        "reply": "Alfred7890 Overall Winrate: 43/37 (53.8%) | VILLAGE: 56.2% • RP: 50.0% • BT: 56.2% • SHIP: 56.2% • TEMPLE: 50.0% | BRIDGE: 55.0% • TREASURE: 55.0% • HOUSING: 55.0% • STABLES: 50.0%"
+      },
+      {
+        "name": "record",
+        "syntax": "!record <nickname> [nickname] [season:12]",
+        "description": "Show the Ranked match record between two players, or between the linked account and a player.",
+        "details": "Shows the current season unless you pick another one.",
+        "in_bot_chat": false,
+        "aliases": [
+          "!matchrecord"
+        ],
+        "example": "!record Skaj1",
+        "reply": "Alfred7890 7-5 Skaj1 • 12 total games played this season"
+      },
+      {
+        "name": "race",
+        "syntax": "!race [nickname]",
+        "description": "Show the leader of the Weekly Race and the result of a player.",
+        "details": "Only the best 50 players have a place.",
+        "in_bot_chat": false,
+        "aliases": [
+          "!weeklyrace"
+        ],
+        "example": "!race",
+        "reply": "Ranked Weekly Race #118 • Rank #1: 4:31.250 by Skaj1 • Alfred7890: 4:52.700 (#4) • ends in 2d, 12h, and 30m"
+      },
+      {
+        "name": "lb",
+        "syntax": "!lb [phase|predicted|record] [country:us] [season:12]",
+        "description": "Show the elo or phase points leaderboard of a season, or the fastest runs of all time or a season.",
+        "details": "On its own it shows elo. Add `phase` for phase points, `predicted` for predicted phase points, or `record` for the fastest runs. A country works with all of them except `record`, and a season with all except `predicted`.",
+        "in_bot_chat": false,
+        "aliases": [
+          "!leaderboard",
+          "!rankedleaderboard",
+          "!rankedlb"
+        ],
+        "example": "!lb",
+        "reply": "Season 12 Elo LB • #1 🇵🇱 Alfred7890 (2286) • #2 🇺🇸 gravelgary_ (2260) • #3 🇵🇱 neosprout (2232) • #4 🇩🇪 pearl_debt (2202) • #5 nofortagain (2170) • #6 🇵🇱 Skaj1 (2136) • #7 🇨🇦 onemoreseed_ (2100) • #8 🇬🇧 lavabucketpls (2062) • #9 two_eye_portal (2022) • #10 🇫🇷 bedless_end (1980)"
+      }
+    ]
+  },
+  {
+    "title": "PaceMan",
+    "commands": [
+      {
+        "name": "session",
+        "syntax": "!session [nickname]",
+        "description": "Show the last PaceMan session of a player.",
+        "details": "A break longer than 6 hours starts a new session.",
+        "in_bot_chat": false,
+        "aliases": [],
+        "example": "!session",
+        "reply": "Alfred7890 Session Stats (2h41m, 2h ago): • nethers: 18 (3:24 avg, 6.71 nph, 1840 rpe) • first structures: 9 (4:51 avg) • second structures: 4 (8:12 avg) • first portals: 2 (10:03 avg) • strongholds: 1 (12:40 avg) • https://is.gd/example"
+      },
+      {
+        "name": "nethers",
+        "syntax": "!nethers [nickname]",
+        "description": "Show the number of nethers in the last PaceMan session of a player.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [],
+        "example": "!nethers",
+        "reply": "Alfred7890 Session Nethers (2h ago): 18 (3:24 avg, 6.71 nph)"
+      },
+      {
+        "name": "lastfort",
+        "syntax": "!lastfort [nickname]",
+        "description": "Show the last PaceMan run of a player that entered the second structure.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [
+          "!lastpace",
+          "!previouspace",
+          "!previousfort"
+        ],
+        "example": "!lastfort",
+        "reply": "Alfred7890 Last Second Structure (2h ago): • nether: 3:18 • bastion: 3:52 • fortress: 7:41 • first portal: 9:48 • https://is.gd/example"
+      },
+      {
+        "name": "lastnether",
+        "syntax": "!lastnether [nickname]",
+        "description": "Show the last PaceMan run of a player that entered the nether.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [],
+        "example": "!lastnether",
+        "reply": "Alfred7890 Last Nether (2h ago): • nether: 3:07 • https://is.gd/example"
+      },
+      {
+        "name": "daily",
+        "syntax": "!daily",
+        "description": "Show the fastest PaceMan completion of the last 24 hours.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [
+          "!dailyrecord"
+        ],
+        "example": "!daily",
+        "reply": "PaceMan Daily Record (last 24 hours): 10:42.310 by Alfred7890 • https://is.gd/example"
+      },
+      {
+        "name": "weekly",
+        "syntax": "!weekly",
+        "description": "Show the fastest PaceMan completion of the last 7 days.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [
+          "!weeklyrecord"
+        ],
+        "example": "!weekly",
+        "reply": "PaceMan Weekly Record (last 7 days): 9:31.870 by Alfred7890 • https://is.gd/example"
+      },
+      {
+        "name": "monthly",
+        "syntax": "!monthly",
+        "description": "Show the fastest PaceMan completion of the last 30 days.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [
+          "!monthlyrecord"
+        ],
+        "example": "!monthly",
+        "reply": "PaceMan Monthly Record (last 30 days): 8:56.120 by Alfred7890 • https://is.gd/example"
+      },
+      {
+        "name": "aa",
+        "syntax": "!aa [nickname]",
+        "description": "Show the All Advancements statistics of a player from the last 30 days.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [],
+        "example": "!aa",
+        "reply": "Alfred7890 AA Stats (last 30 days): • nethers: 14 (5:42 avg) • bastions: 13 (7:31 avg) • fortresses: 11 (13:35 avg) • strongholds: 8 (25:12 avg) • end enters: 8 (26:44 avg) • elytras: 6 (35:05 avg) • end exits: 2 (2:44:30 avg) • finishes: 1 (3:12:01 avg) • https://is.gd/example"
+      },
+      {
+        "name": "aasession",
+        "syntax": "!aasession [nickname]",
+        "description": "Show the last All Advancements session of a player.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [],
+        "example": "!aasession",
+        "reply": "Alfred7890 AA Session Stats (2h ago): • nethers: 3 (5:28 avg) • bastions: 3 (7:20 avg) • fortresses: 2 (13:10 avg) • https://is.gd/example"
+      }
+    ]
+  },
+  {
+    "title": "Your account",
+    "commands": [
+      {
+        "name": "link",
+        "syntax": "+link <nickname>",
+        "description": "Link a Minecraft account to your Twitch account.",
+        "details": "It replaces the account that was linked before.",
+        "in_bot_chat": false,
+        "aliases": [
+          "+linkaccount"
+        ],
+        "example": "+link Alfred7890",
+        "reply": "Successfully linked your Twitch account to Minecraft account: Alfred7890 EZ"
+      },
+      {
+        "name": "unlink",
+        "syntax": "+unlink",
+        "description": "Remove the Minecraft account linked to your Twitch account.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [],
+        "example": "+unlink",
+        "reply": "Successfully unlinked your Minecraft account."
+      }
+    ]
+  },
+  {
+    "title": "The bot",
+    "commands": [
+      {
+        "name": "join",
+        "syntax": "+join",
+        "description": "Add the bot to your channel.",
+        "details": "Works only in the bot's chat. First type `/mod alfrdBot` in your own chat.",
+        "in_bot_chat": true,
+        "aliases": [],
+        "example": "+join",
+        "reply": "I'm in your channel now. Linked Minecraft account: Alfred7890. If it's wrong, type +link <nickname>. peepoHappy"
+      },
+      {
+        "name": "leave",
+        "syntax": "+leave",
+        "description": "Remove the bot from your channel.",
+        "details": "Works only in the bot's chat.",
+        "in_bot_chat": true,
+        "aliases": [],
+        "example": "+leave",
+        "reply": "I've left your channel. Type +join here to add me again. peepoSad"
+      },
+      {
+        "name": "help",
+        "syntax": "+help",
+        "description": "Show a link to the list of commands.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [
+          "+commands",
+          "+command",
+          "+cmds",
+          "+cmd",
+          "+commandlist",
+          "+docs",
+          "+documentation",
+          "+guide"
+        ],
+        "example": "+help",
+        "reply": "All my commands: https://bot.alfrd.foo/commands/"
+      },
+      {
+        "name": "ping",
+        "syntax": "+ping",
+        "description": "Show the response time of Twitch and the state of the bot.",
+        "details": null,
+        "in_bot_chat": false,
+        "aliases": [],
+        "example": "+ping",
+        "reply": "Pong! 🏓 42ms • 3d, 4h, and 12m uptime • 12 channels • commit c466f30"
+      }
+    ]
+  }
+]
