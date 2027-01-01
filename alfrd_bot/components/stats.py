@@ -44,6 +44,7 @@ SEED_LABELS = {
 }
 BASTION_LABELS = {"BRIDGE": "BRIDGE", "TREASURE": "TREASURE", "HOUSING": "HOUSING", "STABLES": "STABLES"}
 AA_DAYS = 30
+TODAY_HOURS = 12
 # An average month in seconds.
 MONTH = 2_629_800
 # Lowest elo of each rank, from the highest rank.
@@ -186,13 +187,18 @@ def format_by_seed(matches: list[Match], format_group: Callable[[list[Match]], s
     return "".join(sections)
 
 
-def format_average(nickname: str, completions: list[Match]) -> str:
-    def average(matches: list[Match]) -> int:
-        return sum(match.time_ms for match in matches) // len(matches)
+def average_time(matches: list[Match]) -> int:
+    return sum(match.time_ms for match in matches) // len(matches)
 
-    tenths = round(average(completions) / 100)
-    overall = f"{format_time(tenths * 100)}.{tenths % 10}"
-    groups = format_by_seed(completions, lambda matches: format_time(average(matches)))
+
+def format_average_time(matches: list[Match]) -> str:
+    tenths = round(average_time(matches) / 100)
+    return f"{format_time(tenths * 100)}.{tenths % 10}"
+
+
+def format_average(nickname: str, completions: list[Match]) -> str:
+    overall = format_average_time(completions)
+    groups = format_by_seed(completions, lambda matches: format_time(average_time(matches)))
     return f"{nickname} Overall Average: {overall} ({format_count(len(completions), 'completion')}){groups}"
 
 
@@ -203,6 +209,26 @@ def format_winrate(player: Player, matches: list[Match]) -> str:
     overall = f"{player.wins}/{player.losses} ({player.wins / (player.wins + player.losses):.1%})"
     groups = format_by_seed([match for match in matches if match.won is not None], rate)
     return f"{player.nickname} Overall Winrate: {overall}{groups}"
+
+
+def format_today(player: Player, matches: list[Match]) -> str:
+    """Show the recent form of a player who has played at least one match."""
+    rank = f"#{player.rank} " if player.rank else ""
+    parts = [f"{rank}{player.nickname} {TODAY_HOURS}h Ranked Stats"]
+    if player.elo is None:
+        parts.append("Elo: unranked")
+    else:
+        sides = [side for match in matches for side in match.players if side.nickname == player.nickname]
+        parts.append(f"Elo: {player.elo} ({sum(side.elo_change or 0 for side in sides):+})")
+    wins = sum(match.won is True for match in matches)
+    losses = sum(match.won is False for match in matches)
+    if wins + losses:
+        parts.append(f"W/L {wins}/{losses} ({wins / (wins + losses):.1%})")
+    if completions := [match for match in matches if match.won and not match.forfeited]:
+        parts.append(f"{format_average_time(completions)} avg")
+    forfeits = sum(match.won is False and match.forfeited for match in matches)
+    parts.append(f"{forfeits / len(matches):.1%} FF Rate")
+    return " • ".join(parts)
 
 
 def format_match(match: Match, now: float, url: str) -> str:
@@ -586,6 +612,25 @@ class StatsCommands(commands.Component):
             await self._reply_ranked_down(ctx, error)
             return
         await ctx.reply(format_winrate(player, matches))
+
+    @commands.command()
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def today(self, ctx: commands.Context, nickname: str | None = None) -> None:
+        """Show the Ranked statistics of a player from the last 12 hours."""
+        player = await self._get_player(ctx, nickname)
+        if player is None:
+            return
+        try:
+            matches = await self.bot.api.get_recent_matches(player.uuid, time.time() - TODAY_HOURS * 3600)
+        except httpx2.HTTPError as error:
+            await self._reply_ranked_down(ctx, error)
+            return
+        if not matches:
+            await ctx.reply(
+                f"{player.nickname} has not played any ranked matches in the last {TODAY_HOURS} hours. FeelsDankMan"
+            )
+            return
+        await ctx.reply(format_today(player, matches))
 
     @commands.command(aliases=["rankedmatch"])
     @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)

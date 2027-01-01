@@ -40,6 +40,7 @@ Stats commands work with two prefixes. The prefix decides whose stats you see wh
 | ------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `elo [nickname]`               | `ranked`, `mcsr`                               | Player stats                                                                       |
 | `lastmatch [nickname]`         | `rankedmatch`                                  | The last match                                                                     |
+| `today [nickname]`             |                                                | Stats from the last 12 hours                                                       |
 | `average [nickname]`           | `avg`                                          | The average completion time, overall and for each seed and bastion type            |
 | `winrate [nickname]`           | `wl`                                           | The percentage of matches won, overall and for each seed and bastion type          |
 | `record <nickname> [nickname]` | `matchrecord`                                  | The match record between two players, or between the linked account and one player |

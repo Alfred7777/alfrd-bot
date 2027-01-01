@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 import httpx2
 import pytest
 
-from alfrd_bot.api import StatsApi
-from alfrd_bot.components.stats import StatsCommands, format_ago, format_count, format_duration
+from alfrd_bot.api import Match, MatchPlayer, StatsApi
+from alfrd_bot.components.stats import StatsCommands, format_ago, format_count, format_duration, format_today
 from alfrd_bot.storage import Storage
 
 UUID = "uuid-a"
@@ -164,6 +164,17 @@ def test_ranked_commands(monkeypatch: pytest.MonkeyPatch) -> None:
             )
             assert await run("+winrate nobody") == "That player has no MCSR Ranked profile. FeelsDankMan"
 
+            assert await run("!today") == (
+                "PlayerA 12h Ranked Stats • Elo: unranked • W/L 4/1 (80.0%) • 5:00.0 avg • 0.0% FF Rate"
+            )
+            new_season = True
+            nothing = "PlayerA has not played any ranked matches in the last 12 hours. FeelsDankMan"
+            assert await run("!today") == nothing
+            new_season = False
+            recent = await api.get_recent_matches(UUID, NOW - 4019)
+            assert len(recent) == len(MATCHES)
+            assert await api.get_recent_matches(UUID, NOW - 4018) == []
+
             last = await run("!lastmatch")
             assert last == (
                 "Ranked Match Stats (1h ago) • #2 PlayerB (1500) VS PlayerA • Winner: PlayerA"
@@ -187,6 +198,19 @@ def test_format_duration() -> None:
     assert format_duration(day - 1) == "23h, 59m, and 59s"
     assert format_duration(2 * day - 1) == "2d"
     assert format_duration(0) == "0s"
+
+
+def test_format_today() -> None:
+    def played(won: bool | None, change: int, forfeited: bool = False) -> Match:
+        players = [MatchPlayer("PlayerA", 1801, 1, change, 1801), MatchPlayer("PlayerB", 1500, 2, -change, 1500)]
+        return Match(1, players, None, won, 529_000, forfeited, None, None, NOW)
+
+    player: Any = SimpleNamespace(nickname="PlayerA", rank=1, elo=1801)
+    matches = [played(True, 20), played(True, 15, forfeited=True), played(False, -23, forfeited=True), played(None, -2)]
+    assert format_today(player, matches) == (
+        "#1 PlayerA 12h Ranked Stats • Elo: 1801 (+10) • W/L 2/1 (66.7%) • 8:49.0 avg • 25.0% FF Rate"
+    )
+    assert format_today(player, matches[3:]) == "#1 PlayerA 12h Ranked Stats • Elo: 1801 (-2) • 0.0% FF Rate"
 
 
 def test_format_ago() -> None:

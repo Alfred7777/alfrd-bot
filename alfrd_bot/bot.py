@@ -31,6 +31,7 @@ CHANNEL_COMMANDS = {
     "average",
     "winrate",
     "lastmatch",
+    "today",
     "session",
     "nethers",
     "lastfort",

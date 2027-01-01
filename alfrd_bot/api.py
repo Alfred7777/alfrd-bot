@@ -329,6 +329,17 @@ class StatsApi:
                 return matches
             before = page[-1]["id"]
 
+    async def get_recent_matches(self, uuid: str, since: float) -> list[Match]:
+        """Get the Ranked matches of a player from this season played since a Unix time, loading pages when needed."""
+        matches: list[Match] = []
+        before = None
+        while True:
+            page = await self._get_matches(uuid, 100, before=before)
+            matches += [parse_match(data, uuid) for data in page if data["date"] >= since]
+            if len(page) < 100 or page[-1]["date"] < since:
+                return matches
+            before = page[-1]["id"]
+
     async def get_account(self, nickname: str) -> tuple[str, str] | None:
         """Get the UUID and the exact nickname of a Minecraft account from Mojang."""
         response = await self._client.get(f"{MOJANG_URL}/minecraft/profile/lookup/name/{quote(nickname, safe='')}")
