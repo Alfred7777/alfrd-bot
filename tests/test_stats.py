@@ -9,7 +9,7 @@ import pytest
 
 from alfrd_bot.api import AA_SPLITS, AAStats, Player, Session, StatsApi, parse_player
 from alfrd_bot.components.channels import ChannelCommands
-from alfrd_bot.components.stats import StatsCommands, format_aa, format_ago, format_elo, format_session
+from alfrd_bot.components.stats import StatsCommands, format_aa, format_elo, format_session
 from alfrd_bot.storage import Storage
 
 PLAYER = Player(
@@ -58,7 +58,6 @@ def test_format_elo() -> None:
 
 
 def test_format_session() -> None:
-    assert [format_ago(s) for s in (59, 3600, 86399, 86400 * 56)] == ["0m ago", "1h ago", "23h ago", "56d ago"]
     session = Session({"nether": (17, "1:45"), "first_structure": (5, "2:43")}, 10320, 1000, 5.93, 2510.4)
     assert format_session("Skaj1", session, 1000 + 59 * 60, "short-link") == (
         "Skaj1 Session Stats (2h52m, 59m ago): • nethers: 17 (1:45 avg, 5.93 nph, 2510 rpe)"

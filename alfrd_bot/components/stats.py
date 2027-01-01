@@ -230,11 +230,15 @@ def format_match(match: Match, now: float, url: str) -> str:
 
 
 def format_ago(seconds: float) -> str:
-    minutes = max(0, int(seconds)) // 60
+    """Format the time since an event, rounded to minutes below an hour and to hours above it."""
+    seconds = max(0, int(seconds))
+    minutes = (seconds + 30) // 60
     if minutes < 60:
         return f"{minutes}m ago"
-    hours = minutes // 60
-    return f"{hours}h ago" if hours < 24 else f"{hours // 24}d ago"
+    days, hours = divmod((seconds + 1800) // 3600, 24)
+    if not days:
+        return f"{hours}h ago"
+    return f"{days}d {hours}h ago" if hours else f"{days}d ago"
 
 
 def format_split_time(milliseconds: int) -> str:

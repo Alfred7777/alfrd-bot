@@ -7,7 +7,7 @@ import httpx2
 import pytest
 
 from alfrd_bot.api import StatsApi
-from alfrd_bot.components.stats import StatsCommands, format_count, format_duration
+from alfrd_bot.components.stats import StatsCommands, format_ago, format_count, format_duration
 from alfrd_bot.storage import Storage
 
 UUID = "uuid-a"
@@ -187,6 +187,19 @@ def test_format_duration() -> None:
     assert format_duration(day - 1) == "23h, 59m, and 59s"
     assert format_duration(2 * day - 1) == "2d"
     assert format_duration(0) == "0s"
+
+
+def test_format_ago() -> None:
+    minute, hour, day = 60, 3600, 86400
+    assert format_ago(-5) == "0m ago"
+    assert format_ago(5 * minute + 40) == "6m ago"
+    assert format_ago(59 * minute + 40) == "1h ago"
+    assert format_ago(hour + 20 * minute) == "1h ago"
+    assert format_ago(12 * hour + 56 * minute) == "13h ago"
+    assert format_ago(23 * hour + 40 * minute) == "1d ago"
+    assert format_ago(day + 23 * hour + 10 * minute) == "1d 23h ago"
+    assert format_ago(day + 23 * hour + 40 * minute) == "2d ago"
+    assert format_ago(56 * day) == "56d ago"
 
 
 def test_format_count() -> None:
