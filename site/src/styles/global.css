@@ -16,6 +16,29 @@
   padding-top: max(3rem, round((100svh - 45rem) * 0.35, 0.25rem));
 }
 
+/* Thin scrollbar inside a chat. Browsers without `scrollbar-color` get the fallback, which `scrollbar-width` would turn off. */
+@utility chat-scrollbar {
+  @supports (scrollbar-color: auto) {
+    scrollbar-color: var(--color-line) transparent;
+    scrollbar-width: thin;
+  }
+
+  @supports not (scrollbar-color: auto) {
+    &::-webkit-scrollbar {
+      width: 0.5rem;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border-radius: var(--radius-sm);
+      background: var(--color-line);
+    }
+  }
+}
+
 @theme {
   --font-sans: "Hanken Grotesk", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -61,6 +84,24 @@
   html {
     background: var(--color-bg);
     color: var(--color-text);
+    scrollbar-color: var(--color-line) var(--color-bg);
+  }
+
+  /* Safari before 26.2 and Chrome before 121 */
+  @supports not (scrollbar-color: auto) {
+    html::-webkit-scrollbar {
+      width: 0.75rem;
+    }
+
+    html::-webkit-scrollbar-track {
+      background: var(--color-bg);
+    }
+
+    html::-webkit-scrollbar-thumb {
+      border: 2px solid var(--color-bg);
+      border-radius: var(--radius-lg);
+      background: var(--color-line);
+    }
   }
 
   :focus-visible {
