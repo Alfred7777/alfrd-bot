@@ -49,7 +49,7 @@ def ranked_user(uuid: str, nickname: str, twitch: str | None) -> dict[str, Any]:
 def test_format_elo() -> None:
     assert format_elo(PLAYER, "link") == (
         "🇺🇸 doogile Elo: 2514 (2541 Peak) • Netherite (#13) • W/L 359/197 (64.6%) • 568 Matches"
-        " • 05:29 pb (09:07 avg) • 0.4% FF Rate • 134 Phase Points • link"
+        " • 5:29 pb (9:07 avg) • 0.4% FF Rate • 134 Phase Points • link"
     )
     assert "Elo: 2541 (Peak) • " in format_elo(replace(PLAYER, elo=2541), "link")
     for elo, rank in ((2000, "Netherite"), (1999, "Diamond III"), (1500, "Diamond I"), (0, "Coal I")):
@@ -269,7 +269,7 @@ def test_join_links_the_detected_account_and_elo_uses_it() -> None:
 
         api.get_account.return_value = None
         await stats.link.callback(stats, ctx, "nobody")
-        assert "couldn't find that Minecraft account" in ctx.reply.await_args.args[0]
+        assert "couldn't find the specified Minecraft account" in ctx.reply.await_args.args[0]
         assert await storage.get_link("2") == "uuid-2"
 
         api.get_player.return_value = None
@@ -281,7 +281,10 @@ def test_join_links_the_detected_account_and_elo_uses_it() -> None:
         assert "not responding" in ctx.reply.await_args.args[0]
 
         await stats.unlink.callback(stats, ctx)
+        ctx.reply.assert_awaited_with("Successfully unlinked your Minecraft account.")
         assert await storage.get_link("2") is None
+        await stats.unlink.callback(stats, ctx)
+        ctx.reply.assert_awaited_with("You have no linked Minecraft account.")
         await storage.close()
 
     asyncio.run(scenario())

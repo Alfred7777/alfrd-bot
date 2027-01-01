@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import twitchio
 from twitchio.ext import commands
 
-from alfrd_bot.components.stats import format_duration
+from alfrd_bot.components.stats import format_count, format_duration
 
 if TYPE_CHECKING:
     from alfrd_bot.bot import Bot
@@ -52,7 +52,7 @@ class GeneralCommands(commands.Component):
             LOGGER.error("Could not measure the response time of Twitch: %s", error)
             parts = ["Pong! 🏓"]
         parts.append(f"{format_duration(time.monotonic() - self._started_at)} uptime")
-        parts.append(f"{len(await self.bot.storage.get_channels())} channels")
+        parts.append(format_count(len(await self.bot.storage.get_channels()), "channel"))
         if self._commit:
             parts.append(f"commit {self._commit}")
         await ctx.reply(" • ".join(parts))

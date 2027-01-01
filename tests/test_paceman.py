@@ -65,8 +65,8 @@ def test_run_and_record_commands(monkeypatch: pytest.MonkeyPatch) -> None:
                 (stats.lastfort, ["down"], down),
                 (stats.nethers, ["down"], down),
                 (stats.nethers, ["unknown"], "No session data found for unknown. FeelsDankMan"),
-                (stats.daily, [], f"PaceMan Daily Record (last 24 hours): 08:17.525 by VerityMcsr • {LINK}"),
-                (stats.weekly, [], f"PaceMan Weekly Record (last 7 days): 07:53.352 by TWsteve05 • {LINK}"),
+                (stats.daily, [], f"PaceMan Daily Record (last 24 hours): 8:17.525 by VerityMcsr • {LINK}"),
+                (stats.weekly, [], f"PaceMan Weekly Record (last 7 days): 7:53.352 by TWsteve05 • {LINK}"),
                 (stats.monthly, [], "Nobody has finished a run on PaceMan in this period. FeelsDankMan"),
             ]
             for command, args, expected in cases:
