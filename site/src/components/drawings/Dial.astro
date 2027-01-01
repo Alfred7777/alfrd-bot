@@ -1,0 +1,24 @@
+---
+interface Props {
+  class?: string;
+}
+
+// The same time as on the stopwatch of the butler
+const SECONDS = 20;
+const ticks = Array.from({ length: 60 }, (_, second) => ({ second, long: second % 5 === 0, passed: second <= SECONDS }));
+---
+
+<svg viewBox="0 0 640 640" class={Astro.props.class} aria-hidden="true">
+  <circle cx="320" cy="320" r="300" class="fill-dial"></circle>
+  {
+    ticks.map(({ second, long, passed }) => (
+      <path
+        d={long ? "M320 14V44" : "M320 20V34"}
+        transform={`rotate(${second * 6} 320 320)`}
+        class="stroke-accent"
+        stroke-width={long ? 5 : 2.5}
+        opacity={passed ? 1 : 0.28}
+      />
+    ))
+  }
+</svg>

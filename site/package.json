@@ -1,0 +1,17 @@
+{
+  "name": "alfrd-bot-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@fontsource/hanken-grotesk": "^6.0.2",
+    "@fontsource/jetbrains-mono": "^6.0.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.8",
+    "tailwindcss": "^4.3.5"
+  }
+}

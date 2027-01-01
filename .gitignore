@@ -22,3 +22,8 @@ AGENTS.md
 .agents/
 CLAUDE.md
 .claude/
+
+# Website
+site/node_modules/
+site/dist/
+site/.astro/

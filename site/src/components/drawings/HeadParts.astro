@@ -1,0 +1,20 @@
+---
+interface Props {
+  /** Dark hair is visible only on the stopwatch dial. */
+  hair: string;
+}
+---
+
+<rect x="70" y="138" width="26" height="48" rx="12" class="fill-accent-dark"></rect>
+<rect x="264" y="138" width="26" height="48" rx="12" class="fill-accent-dark"></rect>
+<rect x="84" y="74" width="192" height="164" rx="54" class="fill-accent"></rect>
+<rect x="106" y="110" width="148" height="100" rx="38" class="fill-bg"></rect>
+<path
+  d="M82 132C76 88 104 58 152 58H214C254 58 284 84 278 130 262 102 232 92 196 92 176 92 160 86 150 74 146 96 104 96 82 132Z"
+  class={Astro.props.hair}></path>
+<rect x="141" y="134" width="17" height="33" rx="8.5" class="fill-accent"></rect>
+<rect x="201" y="134" width="17" height="33" rx="8.5" class="fill-accent"></rect>
+<circle cx="209.500" cy="150" r="29" fill="none" class="stroke-text" stroke-width="5"></circle>
+<path
+  d="M180 189C168 176 146 180 134 198 126 198 122 194 120 188 118 206 132 212 146 210 162 209 174 204 180 196 186 204 198 209 214 210 228 212 242 206 240 188 238 194 234 198 226 198 214 180 192 176 180 189Z"
+  class="fill-text"></path>

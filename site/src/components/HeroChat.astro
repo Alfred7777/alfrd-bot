@@ -1,0 +1,297 @@
+---
+import { replies, type Person } from "../chat";
+import ChatMessage from "./ChatMessage.astro";
+
+const channel: Person = "neo_sprout";
+const viewer: Person = "skaj1_";
+const answers: Record<string, string> = {
+  "!session": replies.session,
+  "!lastpace": replies.lastfort,
+  "+elo": replies.viewerElo,
+  "+today": replies.viewerToday,
+};
+
+// The chat repeats this after the messages that are already on the page. Real viewers react to the game in short waves
+// and rarely talk to each other, so the waits are uneven. The bot answers every command from the list above.
+const loop: { wait: number; from: Person; text: string; rare?: boolean }[] = [
+  { wait: 4000, from: "gravelgary_", text: "oop" },
+  { wait: 500, from: "onemoreseed_", text: "OOP" },
+  { wait: 1700, from: "pearl_debt", text: "W bastion" },
+  { wait: 600, from: "nofortagain", text: "LETSGO" },
+  { wait: 2300, from: "Alfred77", text: "!lastpace" },
+  { wait: 4200, from: "onemoreseed_", text: "hi chat hi neo" },
+  { wait: 1900, from: "nofortagain", text: "blaze pls Prayge" },
+  { wait: 500, from: "gravelgary_", text: "GIVE RODS" },
+  { wait: 900, from: "pearl_debt", text: "paus" },
+  { wait: 2200, from: "skaj1_", text: "+elo" },
+  { wait: 4200, from: "nofortagain", text: "nt" },
+  { wait: 300, from: "gravelgary_", text: "nt" },
+  { wait: 600, from: "Alfred77", text: "@neo_sprout pats" },
+  { wait: 2000, from: "onemoreseed_", text: "what resource pack is this" },
+  { wait: 1300, from: "fiwi333", text: "egg" },
+  { wait: 1600, from: "skaj1_", text: "+today" },
+  { wait: 4200, from: "Alfred77", text: "one more surely Clueless" },
+  { wait: 1800, from: "pearl_debt", text: "first try seed" },
+  { wait: 700, from: "gravelgary_", text: "aga" },
+  { wait: 1500, from: "where_is_junglerin", text: "@skaj1_ kiedy drunk stream?", rare: true },
+  { wait: 2400, from: "pearl_debt", text: "!session" },
+];
+const tabs: { name: Person; open: boolean }[] = [
+  { name: "alfrdBot", open: false },
+  { name: "neo_sprout", open: true },
+];
+---
+
+{/* Without JavaScript or with reduced motion, this is the finished conversation. */}
+<div id="hero-chat" class="relative rounded-xl border border-line bg-surface">
+  <div class="flex gap-6 border-b border-line px-5">
+    {
+      tabs.map(({ name, open }) => (
+        <button
+          type="button"
+          class="h-12 border-b-2 border-transparent text-muted aria-pressed:border-accent aria-pressed:font-bold aria-pressed:text-text"
+          data-tab={name}
+          aria-pressed={String(open)}
+        >
+          {name}
+          <span class="sr-only">'s chat</span>
+        </button>
+      ))
+    }
+    <button
+      type="button"
+      class="group -mr-3 ml-auto flex size-12 items-center justify-center text-muted hover:text-text"
+      data-pause
+      aria-label="Pause the chat"
+      hidden
+    >
+      <svg viewBox="0 0 16 16" class="size-4 fill-current" aria-hidden="true">
+        <path class="group-data-paused:hidden" d="M3 2h3.5v12H3zM9.5 2H13v12H9.500z"></path>
+        <path class="hidden group-data-paused:block" d="M4 2l10 6-10 6z"></path>
+      </svg>
+    </button>
+  </div>
+  <div class="h-80 overflow-y-auto sm:h-60" data-panel="alfrdBot" tabindex="0" role="group" aria-label="alfrdBot's chat" hidden>
+    <div class="flex min-h-full flex-col justify-end gap-2 px-5 py-4">
+      <ChatMessage wait={200} channel="alfrdBot" from="neo_sprout" text="+join" />
+      <ChatMessage
+        wait={700}
+        channel="alfrdBot"
+        from="alfrdBot"
+        text={replies.join}
+        replyTo={{ from: "neo_sprout", text: "+join" }}
+      />
+    </div>
+  </div>
+  <div class="h-80 overflow-y-auto sm:h-60" data-panel="neo_sprout" tabindex="0" role="group" aria-label="neo_sprout's chat">
+    <div class="flex min-h-full flex-col justify-end gap-2 px-5 py-4">
+      <ChatMessage wait={2200} {channel} from="gravelgary_" text="nether already??" />
+      <ChatMessage wait={900} {channel} from="Alfred77" text="hiii neo" />
+      <ChatMessage wait={500} {channel} from="nofortagain" text="W spawn" />
+      <ChatMessage wait={900} {channel} from={viewer} text="!session" />
+      <ChatMessage
+        wait={800}
+        {channel}
+        from="alfrdBot"
+        text={replies.session}
+        replyTo={{ from: viewer, text: "!session" }}
+      />
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-1 border-t border-line px-3 py-4 sm:gap-2 sm:px-5" data-commands hidden>
+    {
+      Object.entries(answers).map(([command, reply]) => (
+        <>
+          <button
+            type="button"
+            class="h-10 rounded-lg bg-raised px-2 font-mono text-sm hover:bg-line data-sending:bg-accent data-sending:text-bg sm:px-3"
+            data-command={command}
+            aria-label={`Send ${command}`}
+          >
+            {command}
+          </button>
+          <template>
+            <ChatMessage {channel} from={viewer} text={command} />
+            <ChatMessage {channel} from="alfrdBot" text={reply} replyTo={{ from: viewer, text: command }} />
+          </template>
+        </>
+      ))
+    }
+  </div>
+  <template data-loop>
+    {
+      loop.map(({ wait, from, text, rare }) => (
+        <>
+          <ChatMessage {channel} {wait} {from} {text} {rare} sends={text in answers ? text : undefined} />
+          {text in answers && (
+            <ChatMessage {channel} from="alfrdBot" text={answers[text]} replyTo={{ from, text }} />
+          )}
+        </>
+      ))
+    }
+  </template>
+</div>
+
+{/* Inline, so the finished conversation does not flash before the animation starts. */}
+<script is:inline>
+  (() => {
+    // Times are in milliseconds.
+    const REPLY_TIME = 800;
+    const MAX_MESSAGES = 12;
+    /** How often the loop shows its rare message. */
+    const RARE_CHANCE = 0.05;
+
+    const root = document.getElementById("hero-chat");
+    const tabs = [...root.querySelectorAll("[data-tab]")];
+    const panels = [...root.querySelectorAll("[data-panel]")];
+    const intro = [...root.querySelectorAll("[data-wait]")];
+    const loop = [...root.querySelector("[data-loop]").content.children];
+    const buttons = [...root.querySelectorAll("[data-command]")];
+    const pauseButton = root.querySelector("[data-pause]");
+    const streamerPanel = root.querySelector('[data-panel="neo_sprout"]');
+    const streamerList = streamerPanel.firstElementChild;
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+    let step = 0;
+    let timer = 0;
+    let playing = false;
+    let visible = false;
+    /** The reply that the bot is about to send, with the button of the command. */
+    let pending = null;
+
+    function open(name) {
+      for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.dataset.tab === name));
+      for (const panel of panels) {
+        panel.hidden = panel.dataset.panel !== name;
+        panel.scrollTop = panel.scrollHeight;
+      }
+    }
+
+    /** Show a message at the bottom and move the older ones up, unless the visitor is reading them. */
+    function show(message, list = message.parentElement) {
+      const panel = list.parentElement;
+      // A message can come before the last one stops moving, which would change the scroll height.
+      for (const animation of list.getAnimations()) animation.finish();
+      const atBottom = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 8;
+      message.hidden = false;
+      // Messages that are already on the page keep their order.
+      if (message.parentElement !== list) list.append(message);
+      while (list.children.length > MAX_MESSAGES) list.firstElementChild.remove();
+      if (!atBottom) return;
+      panel.scrollTop = panel.scrollHeight;
+      if (reducedMotion.matches) return;
+      const height = message.offsetHeight + parseFloat(getComputedStyle(list).rowGap);
+      list.animate([{ transform: `translateY(${height}px)` }, { transform: "none" }], {
+        duration: 300,
+        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      });
+    }
+
+    function send(button, command, reply) {
+      pending = { button, reply };
+      button.dataset.sending = "";
+      show(command, streamerList);
+    }
+
+    function answer() {
+      if (!pending) return;
+      delete pending.button.dataset.sending;
+      show(pending.reply, streamerList);
+      pending = null;
+    }
+
+    /** Show the next message: first the ones that are already on the page, then the loop. */
+    function runStep() {
+      if (pending) {
+        answer();
+      } else if (step < intro.length) {
+        const message = intro[step];
+        if (message.parentElement === streamerList && streamerPanel.hidden) open("neo_sprout");
+        show(message);
+        step += 1;
+      } else {
+        const index = (step - intro.length) % loop.length;
+        const message = loop[index].cloneNode(true);
+        const button = buttons.find(({ dataset }) => dataset.command === message.dataset.sends);
+        if (button) {
+          // The reply is the next message in the loop.
+          send(button, message, loop[index + 1].cloneNode(true));
+          step += 2;
+        } else {
+          show(message, streamerList);
+          step += 1;
+        }
+        const next = loop[(step - intro.length) % loop.length];
+        if ("rare" in next.dataset && Math.random() >= RARE_CHANCE) step += 1;
+      }
+      schedule();
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      if (!playing || !visible) return;
+      const next = intro[step] ?? loop[(step - intro.length) % loop.length];
+      timer = setTimeout(runStep, pending ? REPLY_TIME : Number(next.dataset.wait));
+    }
+
+    function setPlaying(value) {
+      playing = value;
+      pauseButton.toggleAttribute("data-paused", !playing);
+      pauseButton.setAttribute("aria-label", playing ? "Pause the chat" : "Play the chat");
+      // Screen readers read only the replies that the visitor asked for.
+      if (playing) streamerPanel.removeAttribute("aria-live");
+      schedule();
+    }
+
+    /** Stop the loop and leave a complete conversation. */
+    function stop() {
+      setPlaying(false);
+      answer();
+      for (const message of intro) message.hidden = false;
+      step = Math.max(step, intro.length);
+    }
+
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        stop();
+        open(tab.dataset.tab);
+      });
+    }
+
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        stop();
+        streamerPanel.setAttribute("aria-live", "polite");
+        open("neo_sprout");
+        send(button, ...button.nextElementSibling.content.cloneNode(true).children);
+        timer = setTimeout(answer, reducedMotion.matches ? 0 : REPLY_TIME);
+      });
+    }
+
+    pauseButton.addEventListener("click", () => {
+      if (playing) {
+        setPlaying(false);
+        return;
+      }
+      if (step >= intro.length) open("neo_sprout");
+      setPlaying(true);
+    });
+
+    root.querySelector("[data-commands]").hidden = false;
+    open("neo_sprout");
+    if (reducedMotion.matches) return;
+
+    for (const message of intro) message.hidden = true;
+    open("alfrdBot");
+    pauseButton.hidden = false;
+    setPlaying(true);
+    // Also waits for visitors on a phone, where the chat is below the first screen.
+    new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        schedule();
+      },
+      { threshold: 0.4 },
+    ).observe(root);
+  })();
+</script>

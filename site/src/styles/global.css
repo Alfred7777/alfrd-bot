@@ -1,0 +1,78 @@
+@import "@fontsource/hanken-grotesk/latin-400.css";
+@import "@fontsource/hanken-grotesk/latin-700.css";
+@import "@fontsource/hanken-grotesk/latin-ext-400.css";
+@import "@fontsource/hanken-grotesk/latin-ext-700.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-700.css";
+@import "@fontsource/jetbrains-mono/latin-ext-400.css";
+@import "@fontsource/jetbrains-mono/latin-ext-700.css";
+@import "tailwindcss";
+
+/* Laptops with a low window, where the full-size drawing would push the chat off the screen */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 47.9375rem));
+
+/* A third of the free height goes above the hero and the rest below it, because the exact middle looks too low. */
+@utility pt-hero {
+  padding-top: max(3rem, round((100svh - 45rem) * 0.35, 0.25rem));
+}
+
+@theme {
+  --font-sans: "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* The only text sizes and corners on the website. Spacing is always a multiple of 4px. */
+  --text-*: initial;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.5;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.1;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1.1;
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 1.05;
+  --text-7xl: 4.5rem;
+  --text-7xl--line-height: 1.05;
+  --radius-*: initial;
+  --radius-sm: 0.25rem; /* commands inside sentences */
+  --radius-lg: 0.5rem; /* buttons */
+  --radius-xl: 0.75rem; /* chats and larger blocks */
+
+  /* Shared with the league website */
+  --color-bg: #0f101a;
+  --color-surface: #181a27;
+  --color-raised: #222536;
+  --color-line: #343950;
+  --color-muted: #a3a8bb;
+  --color-text: #eceef5;
+
+  /* The bot's own color, with darker shades for the drawings */
+  --color-accent: #5fd0d3;
+  --color-accent-dark: #3f9da2;
+  --color-dial: #15262f;
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  code {
+    font-variant-ligatures: none;
+  }
+}

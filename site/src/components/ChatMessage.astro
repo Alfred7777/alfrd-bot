@@ -1,0 +1,66 @@
+---
+import { badges, emotes, people, type Person } from "../chat";
+
+interface Props {
+  /** The owner of the chat. */
+  channel: Person;
+  from: Person;
+  text: string;
+  /** The message this one replies to. */
+  replyTo?: { from: Person; text: string };
+  /** How long an animated chat waits before it shows this message, in milliseconds. */
+  wait?: number;
+  /** The command that this message sends, if the bot replies to it. */
+  sends?: string;
+  /** An animated chat usually skips this message. */
+  rare?: boolean;
+}
+
+const { channel, from, text, replyTo, wait, sends, rare } = Astro.props;
+const { color, badge } = people[from];
+const roles = from === channel ? [badges.broadcaster] : from === "alfrdBot" ? [badges.moderator, badges.bot] : [];
+const shown = badge ? [...roles, badge] : roles;
+const words = text.split(/( )/);
+---
+
+<div class="wrap-anywhere [font-variant-ligatures:none]" data-wait={wait} data-sends={sends} data-rare={rare}>
+  {
+    replyTo && (
+      <p class="flex items-center gap-2 text-sm text-muted">
+        <svg viewBox="0 0 16 16" class="size-4 shrink-0" aria-hidden="true">
+          <path d="M2 12V9a4 4 0 0 1 4-4h7M10 2l3.4 3L10 8" fill="none" stroke="currentColor" stroke-width="1.6" />
+        </svg>
+        Replying to @{replyTo.from}: {replyTo.text}
+      </p>
+    )
+  }
+  <p>
+    {
+      shown.map(({ title, src }) => (
+        <img {src} alt={title} {title} width="20" height="20" class="mr-1 inline size-5 align-text-bottom" />
+      ))
+    }<b style={{ color }}>{from}</b>: {
+      words.map((word) => {
+        const mentioned = word.slice(1);
+        if (word.startsWith("@") && Object.hasOwn(people, mentioned)) {
+          return <b style={{ color: people[mentioned as Person].color }}>{word}</b>;
+        }
+        if (!Object.hasOwn(emotes, word)) return word;
+        const { image, still } = emotes[word];
+        return (
+          <picture>
+            {still && <source srcset={still.src} media="(prefers-reduced-motion: reduce)" />}
+            <img
+              src={image.src}
+              alt={word}
+              title={word}
+              width={Math.round((image.width / image.height) * 28)}
+              height="28"
+              class="-my-1 inline h-7 w-auto align-middle"
+            />
+          </picture>
+        );
+      })
+    }
+  </p>
+</div>

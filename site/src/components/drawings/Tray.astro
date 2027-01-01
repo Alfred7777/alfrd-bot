@@ -1,0 +1,15 @@
+---
+interface Props {
+  class?: string;
+}
+---
+
+{/* The arm is longer than the picture, so it reaches the edge of the window. */}
+<svg viewBox="0 0 600 260" class:list={["overflow-visible", Astro.props.class]} aria-hidden="true">
+  <path d="M-900 236H-260C-60 236 190 262 214 96" fill="none" class="stroke-line" stroke-width="84"></path>
+  <rect x="168" y="70" width="92" height="34" rx="10" class="fill-text"></rect>
+  <path d="M170 72C158 40 172 14 214 14S272 40 258 72Z" fill="#fff"></path>
+  <path d="M196 22v22M214 20v26M232 22v22" class="stroke-muted" stroke-width="3" stroke-linecap="round"></path>
+  <path d="M0 0H600C590 20 566 27 536 27H64C34 27 10 20 0 0Z" class="fill-muted"></path>
+  <path d="M0 0H600L597 6H3Z" class="fill-text"></path>
+</svg>

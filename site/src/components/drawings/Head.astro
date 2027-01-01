@@ -1,0 +1,11 @@
+---
+import HeadParts from "./HeadParts.astro";
+
+interface Props {
+  class?: string;
+}
+---
+
+<svg viewBox="56 50 248 200" class={Astro.props.class} aria-hidden="true">
+  <HeadParts hair="fill-line" />
+</svg>

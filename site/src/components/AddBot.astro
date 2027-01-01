@@ -1,0 +1,64 @@
+---
+const button = "flex h-12 items-center justify-center rounded-lg px-4 font-bold sm:px-5";
+---
+
+<div class="overflow-hidden rounded-xl">
+  <div class="flex items-center justify-between gap-4 bg-raised p-4 sm:px-6 sm:py-5">
+    <div>
+      <p class="text-muted">In your own chat</p>
+      <code class="text-xl sm:text-3xl">/mod alfrdBot</code>
+    </div>
+    <button type="button" class={`${button} bg-line`} data-copy="/mod alfrdBot" aria-label="Copy /mod alfrdBot">
+      Copy
+    </button>
+  </div>
+  <div
+    class="flex flex-col gap-4 bg-accent p-4 text-bg sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5 lg:flex-col lg:items-stretch xl:flex-row xl:items-center"
+  >
+    <div>
+      <p>Then in the bot's chat</p>
+      <code class="text-6xl font-bold tracking-tighter">+join</code>
+    </div>
+    <a
+      href="https://www.twitch.tv/popout/alfrdbot/chat"
+      target="_blank"
+      rel="noopener"
+      class={`${button} bg-bg text-text focus-visible:outline-bg`}
+      data-copy="+join"
+    >
+      Copy and open bot's chat
+    </a>
+  </div>
+  <p class="sr-only" role="status" id="copy-status"></p>
+</div>
+
+<script>
+  const status = document.getElementById("copy-status")!;
+
+  for (const button of document.querySelectorAll<HTMLElement>("[data-copy]")) {
+    // A button with an icon changes only its label.
+    const target = button.querySelector("[data-copy-label]") ?? button;
+    const label = target.textContent;
+    const command = button.dataset.copy!;
+    let timer = 0;
+    button.addEventListener("click", async () => {
+      // Keep the width, so the button does not jump when its text changes.
+      button.style.minWidth = `${button.offsetWidth}px`;
+      try {
+        await navigator.clipboard.writeText(command);
+        target.textContent = "Copied";
+        status.textContent = `Copied ${command}`;
+      } catch {
+        // The browser can block the clipboard, and the command is short enough to type.
+        target.textContent = "Type it";
+        status.textContent = `Could not copy. Type ${command}`;
+      }
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        target.textContent = label;
+        button.style.minWidth = "";
+        status.textContent = "";
+      }, 2000);
+    });
+  }
+</script>
