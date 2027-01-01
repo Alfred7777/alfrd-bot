@@ -18,6 +18,12 @@ Statistics come from [MCSR Ranked](https://mcsrranked.com) and [PaceMan](https:/
 | `+winrate [nickname]`, `!winrate [nickname]` | any chat with the bot | Shows the percentage of ranked matches won, overall and for each seed and bastion type |
 | `+lastmatch [nickname]`, `!lastmatch [nickname]` | any chat with the bot | Shows the last ranked match |
 | `+session [nickname]`, `!session [nickname]` | any chat with the bot | Shows the last PaceMan session |
+| `+nethers [nickname]`, `!nethers [nickname]` | any chat with the bot | Shows only the nethers from the last PaceMan session |
+| `+lastfort [nickname]`, `!lastfort [nickname]` | any chat with the bot | Shows the last PaceMan run that entered the second structure |
+| `+lastnether [nickname]`, `!lastnether [nickname]` | any chat with the bot | Shows the last PaceMan run that entered the nether |
+| `+daily`, `!daily` | any chat with the bot | Shows the fastest PaceMan run of the last 24 hours |
+| `+weekly`, `!weekly` | any chat with the bot | Shows the fastest PaceMan run of the last 7 days |
+| `+monthly`, `!monthly` | any chat with the bot | Shows the fastest PaceMan run of the last 30 days |
 | `+aa [nickname]`, `!aa [nickname]` | any chat with the bot | Shows All Advancements statistics from the last 30 days |
 | `+aasession [nickname]`, `!aasession [nickname]` | any chat with the bot | Shows the last All Advancements session |
 | `+link <nickname>` | any chat with the bot | Links a Minecraft account to your Twitch account |
@@ -26,7 +32,7 @@ Statistics come from [MCSR Ranked](https://mcsrranked.com) and [PaceMan](https:/
 
 `lb`, `record`, `average` and `winrate` show the current season, except `lb record`. Add `season:12` to choose a season, except with `lb predicted`.
 
-Some commands have other names: `elo` is also `ranked` and `mcsr`, `race` is `weeklyrace`, `lb` is `leaderboard`, `rankedleaderboard` and `rankedlb`, `record` is `matchrecord`, `average` is `avg`, `winrate` is `wl`, and `lastmatch` is `rankedmatch`.
+Some commands have other names: `elo` is also `ranked` and `mcsr`, `race` is `weeklyrace`, `lb` is `leaderboard`, `rankedleaderboard` and `rankedlb`, `record` is `matchrecord`, `average` is `avg`, `winrate` is `wl`, `lastmatch` is `rankedmatch`, `lastfort` is `lastpace`, `previouspace` and `previousfort`, and `daily`, `weekly` and `monthly` are `dailyrecord`, `weeklyrecord` and `monthlyrecord`.
 
 Without a nickname, `!` commands show the streamer's account. `+` commands show the account of the person who typed them.
 

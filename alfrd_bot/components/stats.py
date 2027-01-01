@@ -3,14 +3,14 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 import httpx2
 from twitchio.ext import commands
 
-from alfrd_bot.api import AAStats, Leaderboard, Match, Player, Session, Versus, WeeklyRace
+from alfrd_bot.api import AAStats, Leaderboard, Match, PacemanRecord, Player, Run, Session, Versus, WeeklyRace
 
 if TYPE_CHECKING:
     from alfrd_bot.bot import Bot
@@ -261,6 +261,23 @@ def format_session(nickname: str, session: Session, now: float, url: str) -> str
     return " • ".join(parts)
 
 
+def format_nethers(nickname: str, session: Session, now: float) -> str:
+    count, average = session.splits["nether"]
+    ago = format_ago(now - session.last_run_at)
+    return f"{nickname} Session Nethers ({ago}): {count} ({average} avg, {session.nethers_per_hour:.2f} nph)"
+
+
+def format_run(title: str, run: Run, now: float, url: str) -> str:
+    parts = [f"{title} ({format_ago(now - run.updated_at)}):"]
+    parts += [f"{split.replace('_', ' ')}: {format_split_time(time_ms)}" for split, time_ms in run.splits.items()]
+    parts.append(url)
+    return " • ".join(parts)
+
+
+def format_paceman_record(title: str, record: PacemanRecord, url: str) -> str:
+    return f"{title}: {format_precise_time(record.time_ms)} by {record.nickname} • {url}"
+
+
 class StatsCommands(commands.Component):
     """Statistics of a given player, or of a linked account that depends on the prefix.
 
@@ -313,6 +330,62 @@ class StatsCommands(commands.Component):
     async def _reply_ranked_down(self, ctx: commands.Context, error: httpx2.HTTPError) -> None:
         LOGGER.error("MCSR Ranked request failed: %r", error)
         await ctx.reply("MCSR Ranked is not responding. Try again later. NotLikeThis")
+
+    async def _reply_paceman_down(self, ctx: commands.Context, error: httpx2.HTTPError) -> None:
+        LOGGER.error("PaceMan request failed: %r", error)
+        await ctx.reply("PaceMan is not responding. Try again later. NotLikeThis")
+
+    async def _get_paceman_name(self, ctx: commands.Context, nickname: str | None) -> str | None:
+        """Get the given nickname or the linked one, or tell the chat why there is none."""
+        if nickname:
+            return nickname
+        # Links store UUIDs, but PaceMan needs the current nickname.
+        account = await self._get_account(ctx, None)
+        return account[1] if account else None
+
+    async def _get_session(self, ctx: commands.Context, nickname: str | None) -> tuple[str, Session] | None:
+        """Get the nickname and last session of a given or linked player, or tell the chat why there is none."""
+        name = await self._get_paceman_name(ctx, nickname)
+        if name is None:
+            return None
+        try:
+            session = await self.bot.api.get_session(name)
+        except httpx2.HTTPError as error:
+            await self._reply_paceman_down(ctx, error)
+            return None
+        if session is None:
+            await ctx.reply(f"No session data found for {name}. FeelsDankMan")
+            return None
+        return name, session
+
+    async def _show_run(
+        self, ctx: commands.Context, nickname: str | None, title: str, get_run: Callable[[str], Awaitable[Run | None]]
+    ) -> None:
+        name = await self._get_paceman_name(ctx, nickname)
+        if name is None:
+            return
+        try:
+            run = await get_run(name)
+        except httpx2.HTTPError as error:
+            await self._reply_paceman_down(ctx, error)
+            return
+        if run is None:
+            await ctx.reply(f"No {title.lower()} found for {name}. FeelsDankMan")
+            return
+        url = await self.bot.api.shorten(f"https://paceman.gg/stats/run/{run.id}/")
+        await ctx.reply(format_run(f"{name} Last {title}", run, time.time(), url))
+
+    async def _show_paceman_record(self, ctx: commands.Context, title: str, days: int) -> None:
+        try:
+            record = await self.bot.api.get_paceman_record(days)
+        except httpx2.HTTPError as error:
+            await self._reply_paceman_down(ctx, error)
+            return
+        if record is None:
+            await ctx.reply("Nobody has finished a run on PaceMan in this period. FeelsDankMan")
+            return
+        url = await self.bot.api.shorten(f"https://paceman.gg/stats/run/{record.run_id}/")
+        await ctx.reply(format_paceman_record(title, record, url))
 
     async def _get_player(
         self, ctx: commands.Context, nickname: str | None, season: int | None = None
@@ -527,23 +600,50 @@ class StatsCommands(commands.Component):
     @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
     async def session(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show the last PaceMan session of a player."""
-        if nickname is None:
-            # Links store UUIDs, but PaceMan needs the current nickname.
-            account = await self._get_account(ctx, None)
-            if account is None:
-                return
-            nickname = account[1]
-        try:
-            session = await self.bot.api.get_session(nickname)
-        except httpx2.HTTPError as error:
-            LOGGER.error("PaceMan request failed: %r", error)
-            await ctx.reply("PaceMan is not responding. Try again later. NotLikeThis")
+        found = await self._get_session(ctx, nickname)
+        if found is None:
             return
-        if session is None:
-            await ctx.reply(f"No session data found for {nickname}. FeelsDankMan")
-            return
-        url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{quote(nickname, safe='')}")
-        await ctx.reply(format_session(nickname, session, time.time(), url))
+        name, session = found
+        url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{quote(name, safe='')}")
+        await ctx.reply(format_session(name, session, time.time(), url))
+
+    @commands.command()
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def nethers(self, ctx: commands.Context, nickname: str | None = None) -> None:
+        """Show the number of nethers in the last PaceMan session of a player."""
+        found = await self._get_session(ctx, nickname)
+        if found:
+            await ctx.reply(format_nethers(*found, time.time()))
+
+    @commands.command(aliases=["lastpace", "previouspace", "previousfort"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def lastfort(self, ctx: commands.Context, nickname: str | None = None) -> None:
+        """Show the last PaceMan run of a player that entered the second structure."""
+        await self._show_run(ctx, nickname, "Second Structure", self.bot.api.get_last_fort)
+
+    @commands.command()
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def lastnether(self, ctx: commands.Context, nickname: str | None = None) -> None:
+        """Show the last PaceMan run of a player that entered the nether."""
+        await self._show_run(ctx, nickname, "Nether", self.bot.api.get_last_nether)
+
+    @commands.command(aliases=["dailyrecord"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def daily(self, ctx: commands.Context) -> None:
+        """Show the fastest PaceMan completion of the last 24 hours."""
+        await self._show_paceman_record(ctx, "PaceMan Daily Record (last 24 hours)", 1)
+
+    @commands.command(aliases=["weeklyrecord"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def weekly(self, ctx: commands.Context) -> None:
+        """Show the fastest PaceMan completion of the last 7 days."""
+        await self._show_paceman_record(ctx, "PaceMan Weekly Record (last 7 days)", 7)
+
+    @commands.command(aliases=["monthlyrecord"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def monthly(self, ctx: commands.Context) -> None:
+        """Show the fastest PaceMan completion of the last 30 days."""
+        await self._show_paceman_record(ctx, "PaceMan Monthly Record (last 30 days)", 30)
 
     @commands.command()
     @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)

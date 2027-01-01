@@ -31,6 +31,12 @@ CHANNEL_COMMANDS = {
     "winrate",
     "lastmatch",
     "session",
+    "nethers",
+    "lastfort",
+    "lastnether",
+    "daily",
+    "weekly",
+    "monthly",
     "aa",
     "aasession",
 }

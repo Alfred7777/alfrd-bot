@@ -14,6 +14,7 @@ RANKED_URL = "https://api.mcsrranked.com"
 MOJANG_URL = "https://api.minecraftservices.com"
 PACEMAN_URL = "https://paceman.gg/stats/api"
 SPLITS = ("nether", "first_structure", "second_structure", "first_portal", "stronghold", "end", "finish")
+RUN_SPLITS = ("nether", "bastion", "fortress", "first_portal", "stronghold", "end", "finish")
 AA_SPLITS = ("nether", "bastion", "fortress", "stronghold", "end", "elytra", "credits", "finish")
 # A longer break, in hours, starts a new session.
 SESSION_BREAK = 6
@@ -124,6 +125,25 @@ class Session:
 
 
 @dataclass(frozen=True)
+class Run:
+    """One PaceMan run."""
+
+    id: int
+    # Split name -> in-game time in milliseconds, only for reached splits, in the order they were reached.
+    splits: dict[str, int]
+    updated_at: int
+
+
+@dataclass(frozen=True)
+class PacemanRecord:
+    """The fastest PaceMan completion of some period."""
+
+    run_id: int
+    nickname: str
+    time_ms: int
+
+
+@dataclass(frozen=True)
 class AAStats:
     """All Advancements runs of a player."""
 
@@ -186,6 +206,11 @@ def parse_match(data: dict[str, Any], uuid: str) -> Match:
         bastion=seed.get("nether"),
         played_at=data["date"],
     )
+
+
+def parse_run(data: dict[str, Any], updated_at: int) -> Run:
+    reached = [(split, data[split]) for split in RUN_SPLITS if data[split] is not None]
+    return Run(data["id"], dict(sorted(reached, key=lambda item: item[1])), updated_at)
 
 
 def summarize_aa_runs(runs: list[dict[str, Any]]) -> AAStats | None:
@@ -322,12 +347,12 @@ class StatsApi:
         response.raise_for_status()
         return response.json()["name"]
 
-    async def _get_paceman(self, endpoint: str, name: str, **params: int) -> Any:
-        response = await self._client.get(f"{PACEMAN_URL}/{endpoint}/", params={"name": name, **params})
+    async def _get_paceman(self, endpoint: str, **params: str | int) -> Any:
+        response = await self._client.get(f"{PACEMAN_URL}/{endpoint}/", params=params)
         if response.status_code in (429, 503):
             # PaceMan limits simultaneous requests and asks to retry shortly.
             await asyncio.sleep(1)
-            response = await self._client.get(f"{PACEMAN_URL}/{endpoint}/", params={"name": name, **params})
+            response = await self._client.get(f"{PACEMAN_URL}/{endpoint}/", params=params)
         if response.status_code == 404:
             return None
         response.raise_for_status()
@@ -337,9 +362,9 @@ class StatsApi:
         """Get the last PaceMan session of a player by Minecraft nickname or Twitch name."""
         period = {"hours": ALL_HOURS, "hoursBetween": SESSION_BREAK}
         stats, nethers, runs = await asyncio.gather(
-            self._get_paceman("getSessionStats", name, **period),
-            self._get_paceman("getNPH", name, **period),
-            self._get_paceman("getRecentRuns", name, limit=1, **period),
+            self._get_paceman("getSessionStats", name=name, **period),
+            self._get_paceman("getNPH", name=name, **period),
+            self._get_paceman("getRecentRuns", name=name, limit=1, **period),
         )
         if not stats or not nethers or not runs or not stats["nether"]["count"]:
             return None
@@ -350,6 +375,23 @@ class StatsApi:
             nethers_per_hour=nethers["rnph"],
             resets_per_enter=nethers["rpe"],
         )
+
+    async def get_last_nether(self, name: str) -> Run | None:
+        """Get the last run of a player by Minecraft nickname or Twitch name. Every PaceMan run enters the nether."""
+        runs = await self._get_paceman("getRecentRuns", name=name, limit=1)
+        return parse_run(runs[0], runs[0]["realUpdated"]) if runs else None
+
+    async def get_last_fort(self, name: str) -> Run | None:
+        """Get the last run of a player that entered both a bastion and a fortress."""
+        # Despite its name, onlyFort skips runs without a bastion. This endpoint has no in-game times.
+        runs = await self._get_paceman("getRecentTimestamps", name=name, limit=1, onlyFort="true")
+        world = await self._get_paceman("getWorld", worldId=runs[0]["id"]) if runs else None
+        return parse_run(world["data"], world["data"]["realUpdate"]) if world else None
+
+    async def get_paceman_record(self, days: int) -> PacemanRecord | None:
+        """Get the fastest completion of the last 1, 7 or 30 days; PaceMan supports no other periods."""
+        runs = await self._get_paceman("getFastest", days=days, category="finish", limit=1)
+        return PacemanRecord(runs[0]["runId"], runs[0]["name"], runs[0]["value"]) if runs else None
 
     async def _iter_aa_runs(self, uuid: str) -> AsyncIterator[dict[str, Any]]:
         """Iterate over the All Advancements runs of a player from the newest, loading pages when needed."""
@@ -402,7 +444,7 @@ class StatsApi:
 
     async def find_by_twitch(self, twitch: str) -> Player | None:
         """Guess the Minecraft account of a Twitch user: first from PaceMan, then by the same nickname."""
-        paceman = await self._get_paceman("getSessionNethers", twitch)
+        paceman = await self._get_paceman("getSessionNethers", name=twitch)
         for identifier in (paceman["uuid"] if paceman else None, twitch):
             player = await self.get_player(identifier) if identifier else None
             if player and player.twitch in (None, twitch.lower()):
