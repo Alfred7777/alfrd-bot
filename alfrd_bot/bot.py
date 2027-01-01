@@ -7,6 +7,7 @@ from twitchio.ext import commands
 
 from alfrd_bot.api import StatsApi
 from alfrd_bot.components.channels import ChannelCommands
+from alfrd_bot.components.fun import FunCommands
 from alfrd_bot.components.general import GeneralCommands
 from alfrd_bot.components.stats import StatsCommands
 from alfrd_bot.config import Config
@@ -49,6 +50,7 @@ class Bot(commands.Bot):
             client_secret=config.client_secret,
             bot_id=config.bot_id,
             prefix=["+", "!"],
+            case_insensitive=True,
         )
         self.own_id = config.bot_id
         self.storage = storage
@@ -61,6 +63,7 @@ class Bot(commands.Bot):
         await self.add_component(GeneralCommands(self))
         await self.add_component(ChannelCommands(self))
         await self.add_component(StatsCommands(self))
+        await self.add_component(FunCommands(self))
 
         saved = await self.storage.get_token()
         if saved is None:

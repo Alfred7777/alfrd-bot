@@ -9,6 +9,7 @@ import pytest
 
 from alfrd_bot.bot import Bot
 from alfrd_bot.components.channels import ChannelCommands
+from alfrd_bot.components.stats import StatsCommands
 from alfrd_bot.config import Config
 from alfrd_bot.storage import Storage
 
@@ -83,6 +84,21 @@ def test_join_and_leave_only_work_in_the_bots_chat(monkeypatch: pytest.MonkeyPat
         subscribe.side_effect = ValueError
         await component.join.callback(component, ctx)
         assert await storage.get_channels() == []
+        await storage.close()
+
+    asyncio.run(scenario())
+
+
+def test_command_names_ignore_case() -> None:
+    async def scenario() -> None:
+        storage = await Storage.open(":memory:")
+        api: Any = SimpleNamespace()
+        bot = Bot(Config(client_id="id", client_secret="secret", bot_id=BOT_ID), storage, api)
+        await bot.add_component(StatsCommands(bot))
+        for text, name in (("elo", "elo"), ("ELO", "elo"), ("LastMatch", "lastmatch"), ("AVG", "average")):
+            command = bot.get_command(text)
+            assert command is not None
+            assert command.name == name
         await storage.close()
 
     asyncio.run(scenario())
