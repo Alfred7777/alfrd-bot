@@ -71,7 +71,7 @@ const tabs: { name: Person; open: boolean }[] = [
       </svg>
     </button>
   </div>
-  <div class="chat-scrollbar h-80 overflow-y-auto sm:h-60" data-panel="alfrdBot" tabindex="0" role="group" aria-label="alfrdBot's chat" hidden>
+  <div class="no-scrollbar h-80 overflow-y-auto sm:h-60" data-panel="alfrdBot" tabindex="0" role="group" aria-label="alfrdBot's chat" hidden>
     <div class="flex min-h-full flex-col justify-end gap-2 px-5 py-4">
       <ChatMessage wait={200} channel="alfrdBot" from="neo_sprout" text="+join" />
       <ChatMessage
@@ -83,7 +83,7 @@ const tabs: { name: Person; open: boolean }[] = [
       />
     </div>
   </div>
-  <div class="chat-scrollbar h-80 overflow-y-auto sm:h-60" data-panel="neo_sprout" tabindex="0" role="group" aria-label="neo_sprout's chat">
+  <div class="no-scrollbar h-80 overflow-y-auto sm:h-60" data-panel="neo_sprout" tabindex="0" role="group" aria-label="neo_sprout's chat">
     <div class="flex min-h-full flex-col justify-end gap-2 px-5 py-4">
       <ChatMessage wait={2200} {channel} from="gravelgary_" text="nether already??" />
       <ChatMessage wait={900} {channel} from="Alfred77" text="hiii neo" />
