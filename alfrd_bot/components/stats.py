@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 import httpx2
 from twitchio.ext import commands
 
-from alfrd_bot.api import AAStats, Player, Session
+from alfrd_bot.api import AAStats, Leaderboard, Match, Player, Session, Versus, WeeklyRace
 
 if TYPE_CHECKING:
     from alfrd_bot.bot import Bot
@@ -33,7 +35,17 @@ AA_SPLIT_LABELS = {
     "credits": "end exits",
     "finish": "finishes",
 }
+SEED_LABELS = {
+    "VILLAGE": "Village",
+    "RUINED_PORTAL": "RP",
+    "BURIED_TREASURE": "BT",
+    "SHIPWRECK": "Ship",
+    "DESERT_TEMPLE": "Temple",
+}
+BASTION_LABELS = {"BRIDGE": "Bridge", "TREASURE": "Treasure", "HOUSING": "Housing", "STABLES": "Stables"}
 AA_DAYS = 30
+# An average month in seconds.
+MONTH = 2_629_800
 # Lowest elo of each rank, from the highest rank.
 RANKS = (
     (2000, "Netherite"),
@@ -87,6 +99,127 @@ def format_elo(player: Player, url: str) -> str:
         parts.append(f"{player.forfeits / player.matches:.1%} FF Rate")
     if player.phase_points:
         parts.append(f"{player.phase_points} Phase Points")
+    parts.append(url)
+    return " • ".join(parts)
+
+
+def format_precise_time(milliseconds: int) -> str:
+    return f"{format_time(milliseconds)}.{milliseconds % 1000:03}"
+
+
+def format_duration(seconds: float) -> str:
+    """Format a duration with at most three units, such as "2d, 12h, and 26m"."""
+    units = (("mo", MONTH), ("d", 86400), ("h", 3600), ("m", 60), ("s", 1))
+    months, left = divmod(max(0, int(seconds)), MONTH)
+    first = 0 if months else next((i for i, (_, size) in enumerate(units) if left >= size), len(units) - 1)
+    shown = units[first : first + 3]
+    smallest = shown[-1][1]
+    left = months * MONTH + round(left / smallest) * smallest
+    parts = []
+    for name, size in shown:
+        count, left = divmod(left, size)
+        if count:
+            parts.append(f"{count}{name}")
+    if len(parts) > 2:
+        return f"{', '.join(parts[:-1])}, and {parts[-1]}"
+    return " and ".join(parts) or "0s"
+
+
+def format_race(race: WeeklyRace, place: int | None, nickname: str | None, now: float) -> str:
+    """Show the leader and the player at the given place, or the nickname of a player who has no place."""
+    leader = race.entries[0]
+    parts = [
+        f"Ranked Weekly Race #{race.id}",
+        f"Rank #1: {format_precise_time(leader.value)} by {leader.nickname}",
+    ]
+    if place and place > 1:
+        entry = race.entries[place - 1]
+        parts.append(f"{entry.nickname}: {format_precise_time(entry.value)} (#{place})")
+    elif nickname and place is None:
+        parts.append(f"{nickname}: not in the top 50")
+    parts.append(f"ends in {format_duration(race.ends_at - now)}")
+    return " • ".join(parts)
+
+
+def format_leaderboard(kind: str, board: Leaderboard, country: str | None, now: float) -> str:
+    title = {
+        "elo": "Elo LB",
+        "phase": "Phase LB",
+        "predicted": "Predicted Phase LB (Top 12)",
+        "record": "Record LB",
+    }[kind]
+    period = f"Season {board.season}" if board.season else "All-time"
+    parts = [f"{format_flag(country)} {period} {title}" if country else f"{period} {title}"]
+    for place, entry in enumerate(board.entries[: 12 if kind in ("phase", "predicted") else 10], 1):
+        flag = f"{format_flag(entry.country)} " if entry.country else ""
+        value = format_precise_time(entry.value) if kind == "record" else entry.value
+        parts.append(("" if kind == "phase" else f"#{entry.rank or place} ") + f"{flag}{entry.nickname} ({value})")
+    if kind == "predicted" and board.phase_ends_at:
+        parts.append(f"phase {board.phase} ends in {format_duration(board.phase_ends_at - now)}")
+    return " • ".join(parts)
+
+
+def format_season(season: int | None) -> str:
+    return f"in season {season}" if season else "this season"
+
+
+def format_versus(versus: Versus, season: int | None) -> str:
+    (first, second), (first_wins, second_wins) = versus.nicknames, versus.wins
+    return f"{first} {first_wins}-{second_wins} {second} • {versus.matches} total games played {format_season(season)}"
+
+
+def format_by_seed(matches: list[Match], format_group: Callable[[list[Match]], str]) -> str:
+    """Format matches grouped by seed type and then by bastion type, skipping types without matches."""
+    sections = []
+    for labels, attribute in ((SEED_LABELS, "seed_type"), (BASTION_LABELS, "bastion")):
+        parts = []
+        for seed, label in labels.items():
+            if group := [match for match in matches if getattr(match, attribute) == seed]:
+                parts.append(f"{label}: {format_group(group)}")
+        if parts:
+            sections.append(f" | {' • '.join(parts)}")
+    return "".join(sections)
+
+
+def format_average(nickname: str, completions: list[Match]) -> str:
+    def average(matches: list[Match]) -> int:
+        return sum(match.time_ms for match in matches) // len(matches)
+
+    tenths = round(average(completions) / 100)
+    overall = f"{format_time(tenths * 100)}.{tenths % 10}"
+    groups = format_by_seed(completions, lambda matches: format_time(average(matches)))
+    return f"{nickname} Overall Average: {overall} ({len(completions)} completions){groups}"
+
+
+def format_winrate(player: Player, matches: list[Match]) -> str:
+    def rate(decided: list[Match]) -> str:
+        return f"{sum(match.won is True for match in decided) / len(decided):.1%}"
+
+    overall = f"{player.wins}/{player.losses} ({player.wins / (player.wins + player.losses):.1%})"
+    groups = format_by_seed([match for match in matches if match.won is not None], rate)
+    return f"{player.nickname} Overall Winrate: {overall}{groups}"
+
+
+def format_match(match: Match, now: float, url: str) -> str:
+    names = []
+    changes = []
+    for player in match.players:
+        rank = f"#{player.rank} " if player.rank else ""
+        elo = f" ({player.elo})" if player.elo is not None else ""
+        names.append(f"{rank}{player.nickname}{elo}")
+        if player.elo_change is not None:
+            after = f" → {player.elo_after}" if player.elo_after is not None else ""
+            changes.append(f"{player.nickname} {player.elo_change:+}{after}")
+    finish = f"{'Forfeit' if match.forfeited else 'Finished'} at {format_time(match.time_ms)}"
+    parts = [
+        f"Ranked Match Stats ({format_duration(now - match.played_at)} ago)",
+        " VS ".join(names),
+        f"Winner: {match.winner} ({finish})" if match.winner else f"Draw at {format_time(match.time_ms)}",
+    ]
+    if changes:
+        parts.append(f"Elo Change: {' | '.join(changes)}")
+    if match.seed_type and match.bastion:
+        parts.append(f"Seed Type: {match.seed_type.replace('_', ' ')} -> {match.bastion}")
     parts.append(url)
     return " • ".join(parts)
 
@@ -150,6 +283,14 @@ class StatsCommands(commands.Component):
             await ctx.reply(missing)
         return uuid
 
+    async def _get_linked_nickname(self, uuid: str) -> str | None:
+        """Get the nickname of a linked account for a reply that also makes sense without it."""
+        try:
+            return await self.bot.api.get_nickname(uuid)
+        except httpx2.HTTPError as error:
+            LOGGER.error("Mojang request failed: %r", error)
+            return None
+
     async def _get_account(self, ctx: commands.Context, nickname: str | None) -> tuple[str, str] | None:
         """Get the UUID and nickname of a given or linked Minecraft account, or tell the chat why there is none."""
         try:
@@ -163,30 +304,224 @@ class StatsCommands(commands.Component):
                 account = (uuid, name) if name else None
         except httpx2.HTTPError as error:
             LOGGER.error("Mojang request failed: %r", error)
-            await ctx.reply("Minecraft services are not responding. Try again later.")
+            await ctx.reply("Minecraft services are not responding. Try again later. NotLikeThis")
             return None
         if account is None:
             await ctx.reply("I couldn't find that Minecraft account.")
         return account
 
-    @commands.command()
+    async def _reply_ranked_down(self, ctx: commands.Context, error: httpx2.HTTPError) -> None:
+        LOGGER.error("MCSR Ranked request failed: %r", error)
+        await ctx.reply("MCSR Ranked is not responding. Try again later. NotLikeThis")
+
+    async def _get_player(
+        self, ctx: commands.Context, nickname: str | None, season: int | None = None
+    ) -> Player | None:
+        """Get the Ranked profile of a given or linked player, or tell the chat why there is none."""
+        identifier = nickname or await self._get_linked_uuid(ctx)
+        if identifier is None:
+            return None
+        try:
+            player = await self.bot.api.get_player(identifier, season)
+        except httpx2.HTTPError as error:
+            await self._reply_ranked_down(ctx, error)
+            return None
+        if player is None:
+            await ctx.reply("That player has no MCSR Ranked profile.")
+        return player
+
+    async def _split_season(self, ctx: commands.Context, args: tuple[str, ...]) -> tuple[list[str], int | None] | None:
+        """Separate nicknames from season:<number>, or tell the chat that the season is wrong."""
+        nicknames: list[str] = []
+        season = None
+        for arg in args:
+            if not arg.lower().startswith("season:"):
+                nicknames.append(arg)
+            elif match := re.fullmatch(r"season:([1-9][0-9]{0,2})", arg.lower()):
+                season = int(match[1])
+            else:
+                await ctx.reply("Type the season as a number, for example season:12 Stare")
+                return None
+        return nicknames, season
+
+    @commands.command(aliases=["ranked", "mcsr"])
     @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
     async def elo(self, ctx: commands.Context, nickname: str | None = None) -> None:
         """Show Ranked statistics of a player."""
-        identifier = nickname or await self._get_linked_uuid(ctx)
-        if identifier is None:
-            return
-        try:
-            player = await self.bot.api.get_player(identifier)
-        except httpx2.HTTPError as error:
-            LOGGER.error("MCSR Ranked request failed: %r", error)
-            await ctx.reply("MCSR Ranked is not responding. Try again later.")
-            return
+        player = await self._get_player(ctx, nickname)
         if player is None:
-            await ctx.reply("That player has no MCSR Ranked profile.")
             return
         url = await self.bot.api.shorten(f"https://mcsrranked.com/stats/{player.nickname}")
         await ctx.reply(format_elo(player, url))
+
+    @commands.command(aliases=["weeklyrace"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def race(self, ctx: commands.Context, nickname: str | None = None) -> None:
+        """Show the leader of the Weekly Race and the result of a player."""
+        try:
+            race = await self.bot.api.get_weekly_race()
+        except httpx2.HTTPError as error:
+            await self._reply_ranked_down(ctx, error)
+            return
+        if race is None or not race.entries:
+            await ctx.reply("Nobody has finished this Weekly Race yet.")
+            return
+        # The leader is useful on its own, so a missing link is not an error here.
+        uuid = None
+        if nickname is None:
+            uuid = await self.bot.storage.get_link(ctx.channel.id if ctx.prefix == "!" else ctx.chatter.id)
+        place = None
+        for number, entry in enumerate(race.entries, 1):
+            if entry.nickname.lower() == nickname.lower() if nickname else entry.uuid == uuid:
+                place = number
+        if uuid and place is None:
+            nickname = await self._get_linked_nickname(uuid)
+        await ctx.reply(format_race(race, place, nickname, time.time()))
+
+    @commands.command(aliases=["leaderboard", "rankedleaderboard", "rankedlb"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def lb(self, ctx: commands.Context, *args: str) -> None:
+        """Show the elo or phase points leaderboard of a season, or the fastest runs of all time or a season."""
+        parsed = await self._split_season(ctx, args)
+        if parsed is None:
+            return
+        words, season = {word.lower() for word in parsed[0]}, parsed[1]
+        country = next((word.removeprefix("country:") for word in words if word.startswith("country:")), None)
+        kinds = {word for word in words if not word.startswith("country:")}
+        # "phase predicted" means the same as "predicted".
+        kind = "predicted" if kinds == {"phase", "predicted"} else " ".join(kinds) or "elo"
+        if (
+            kind not in ("elo", "phase", "predicted", "record")
+            or (kind == "record" and country)
+            or (kind == "predicted" and season)
+        ):
+            await ctx.reply("Type +lb, +lb phase, +lb predicted or +lb record. You can filter by country or season.")
+            return
+        try:
+            if kind == "record":
+                board = await self.bot.api.get_record_leaderboard(season)
+            elif kind == "elo":
+                board = await self.bot.api.get_elo_leaderboard(country, season)
+            else:
+                board = await self.bot.api.get_phase_leaderboard(country, season, kind == "predicted")
+        except httpx2.HTTPError as error:
+            await self._reply_ranked_down(ctx, error)
+            return
+        if board is None and country:
+            await ctx.reply(
+                "I don't know that country. Type a correct two-letter country code, for example country:us Stare"
+            )
+        elif board is None or not board.entries:
+            await ctx.reply("No data was found for this leaderboard. FeelsDankMan")
+        else:
+            await ctx.reply(format_leaderboard(kind, board, country, time.time()))
+
+    async def _explain_no_versus(self, ctx: commands.Context, players: list[str], linked: bool) -> None:
+        """Tell the chat which players have no Ranked profile. The first one is a UUID when it is a linked account."""
+        try:
+            profiles = [await self.bot.api.get_player(player) for player in players]
+        except httpx2.HTTPError as error:
+            await self._reply_ranked_down(ctx, error)
+            return
+        missing = [player for player, profile in zip(players, profiles, strict=True) if profile is None]
+        if not missing:
+            await ctx.reply("I can't compare them. Give two different players with MCSR Ranked profiles. Stare")
+            return
+        if linked and profiles[0] is None:
+            missing[0] = await self._get_linked_nickname(missing[0]) or "The linked account"
+        verb = "has" if len(missing) == 1 else "have"
+        await ctx.reply(f"{' and '.join(missing)} {verb} no MCSR Ranked profile.")
+
+    @commands.command(aliases=["matchrecord"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def record(self, ctx: commands.Context, *args: str) -> None:
+        """Show the Ranked match record between two players, or between the linked account and a player."""
+        parsed = await self._split_season(ctx, args)
+        if parsed is None:
+            return
+        nicknames, season = list(parsed[0]), parsed[1]
+        if len(nicknames) not in (1, 2):
+            await ctx.reply("Type +record <nickname> [second nickname] [season:number].")
+            return
+        if len(nicknames) == 1:
+            uuid = await self._get_linked_uuid(ctx)
+            if uuid is None:
+                return
+            nicknames.insert(0, uuid)
+        try:
+            versus = await self.bot.api.get_versus(nicknames[0], nicknames[1], season)
+        except httpx2.HTTPError as error:
+            await self._reply_ranked_down(ctx, error)
+            return
+        if versus is None:
+            await self._explain_no_versus(ctx, nicknames, linked=len(parsed[0]) == 1)
+            return
+        first, second = versus.nicknames
+        if not versus.matches:
+            await ctx.reply(f"{first} and {second} have not played each other {format_season(season)}. FeelsDankMan")
+            return
+        await ctx.reply(format_versus(versus, season))
+
+    @commands.command(aliases=["avg"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def average(self, ctx: commands.Context, *args: str) -> None:
+        """Show the average Ranked completion time of a player, overall and for each seed and bastion type."""
+        parsed = await self._split_season(ctx, args)
+        if parsed is None:
+            return
+        nicknames, season = parsed
+        player = await self._get_player(ctx, nicknames[0] if nicknames else None, season)
+        if player is None:
+            return
+        try:
+            matches = await self.bot.api.get_season_matches(player.uuid, season)
+        except httpx2.HTTPError as error:
+            await self._reply_ranked_down(ctx, error)
+            return
+        completions = [match for match in matches if match.won and not match.forfeited]
+        if not completions:
+            await ctx.reply(f"{player.nickname} has no ranked completions {format_season(season)}. FeelsDankMan")
+            return
+        await ctx.reply(format_average(player.nickname, completions))
+
+    @commands.command(aliases=["wl"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def winrate(self, ctx: commands.Context, *args: str) -> None:
+        """Show the percentage of Ranked matches a player won, overall and for each seed and bastion type."""
+        parsed = await self._split_season(ctx, args)
+        if parsed is None:
+            return
+        nicknames, season = parsed
+        player = await self._get_player(ctx, nicknames[0] if nicknames else None, season)
+        if player is None:
+            return
+        if not player.wins + player.losses:
+            await ctx.reply(f"{player.nickname} has no ranked wins or losses {format_season(season)}. FeelsDankMan")
+            return
+        try:
+            matches = await self.bot.api.get_season_matches(player.uuid, season)
+        except httpx2.HTTPError as error:
+            await self._reply_ranked_down(ctx, error)
+            return
+        await ctx.reply(format_winrate(player, matches))
+
+    @commands.command(aliases=["rankedmatch"])
+    @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
+    async def lastmatch(self, ctx: commands.Context, nickname: str | None = None) -> None:
+        """Show the last Ranked match of a player."""
+        player = await self._get_player(ctx, nickname)
+        if player is None:
+            return
+        try:
+            match = await self.bot.api.get_last_match(player.uuid)
+        except httpx2.HTTPError as error:
+            await self._reply_ranked_down(ctx, error)
+            return
+        if match is None:
+            await ctx.reply(f"No ranked matches found for {player.nickname}.")
+            return
+        url = await self.bot.api.shorten(f"https://mcsrranked.com/stats/{player.nickname}/{match.id}")
+        await ctx.reply(format_match(match, time.time(), url))
 
     @commands.command()
     @commands.cooldown(rate=1, per=5, key=commands.BucketType.channel)
@@ -202,10 +537,10 @@ class StatsCommands(commands.Component):
             session = await self.bot.api.get_session(nickname)
         except httpx2.HTTPError as error:
             LOGGER.error("PaceMan request failed: %r", error)
-            await ctx.reply("PaceMan is not responding. Try again later.")
+            await ctx.reply("PaceMan is not responding. Try again later. NotLikeThis")
             return
         if session is None:
-            await ctx.reply(f"No session data found for {nickname}.")
+            await ctx.reply(f"No session data found for {nickname}. FeelsDankMan")
             return
         url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{quote(nickname, safe='')}")
         await ctx.reply(format_session(nickname, session, time.time(), url))
@@ -222,10 +557,10 @@ class StatsCommands(commands.Component):
             stats = await self.bot.api.get_aa_session(uuid)
         except httpx2.HTTPError as error:
             LOGGER.error("PaceMan request failed: %r", error)
-            await ctx.reply("PaceMan is not responding. Try again later.")
+            await ctx.reply("PaceMan is not responding. Try again later. NotLikeThis")
             return
         if stats is None:
-            await ctx.reply(f"No AA session data found for {name}.")
+            await ctx.reply(f"No AA session data found for {name}. FeelsDankMan")
             return
         url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{name}/aa")
         ago = format_ago(time.time() - stats.last_run_at)
@@ -243,10 +578,10 @@ class StatsCommands(commands.Component):
             stats = await self.bot.api.get_aa_stats(uuid, AA_DAYS)
         except httpx2.HTTPError as error:
             LOGGER.error("PaceMan request failed: %r", error)
-            await ctx.reply("PaceMan is not responding. Try again later.")
+            await ctx.reply("PaceMan is not responding. Try again later. NotLikeThis")
             return
         if stats is None:
-            await ctx.reply(f"No AA data from the last {AA_DAYS} days found for {name}.")
+            await ctx.reply(f"No AA data from the last {AA_DAYS} days found for {name}. FeelsDankMan")
             return
         url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{name}/aa")
         await ctx.reply(format_aa(f"{name} AA Stats (last {AA_DAYS} days)", stats, url))
@@ -263,11 +598,11 @@ class StatsCommands(commands.Component):
             return
         uuid, name = account
         await self.bot.storage.save_link(ctx.chatter.id, uuid)
-        await ctx.reply(f"Successfully linked your Twitch account to Minecraft account: {name}")
+        await ctx.reply(f"Successfully linked your Twitch account to Minecraft account: {name} EZ")
 
     @commands.command()
     @commands.cooldown(rate=1, per=5)
     async def unlink(self, ctx: commands.Context) -> None:
         """Remove the Minecraft account linked to your Twitch account."""
         await self.bot.storage.remove_link(ctx.chatter.id)
-        await ctx.reply("Your Twitch account has no linked Minecraft account now.")
+        await ctx.reply("Your Twitch account has no linked Minecraft account.")

@@ -40,7 +40,7 @@ class ChannelCommands(commands.Component):
                 await self.bot.join_channel(ctx.chatter.id)
         except (twitchio.HTTPException, ValueError) as error:
             LOGGER.error("Could not join channel %s: %s", ctx.chatter.id, error)
-            await ctx.reply("I couldn't join your channel. Check that I'm not banned there and try again.")
+            await ctx.reply("I couldn't join your channel. Check if I'm not banned and try again.")
             return
         if not is_moderator:
             await ctx.reply("First type /mod alfrdBot in your chat, then type +join here again.")
@@ -54,7 +54,7 @@ class ChannelCommands(commands.Component):
             )
         else:
             if nickname:
-                account = f"Linked Minecraft account: {nickname}. If it's wrong, type +link <nickname>."
+                account = f"Linked Minecraft account: {nickname}. If it's wrong, type +link <nickname>. peepoHappy"
             else:
                 account = "I couldn't find your Minecraft account. Type +link <nickname> to add it."
         await ctx.reply(f"I'm in your channel now. {account}")
@@ -66,4 +66,4 @@ class ChannelCommands(commands.Component):
         if ctx.channel.id != self.bot.own_id or ctx.chatter.id == self.bot.own_id:
             return
         await self.bot.leave_channel(ctx.chatter.id)
-        await ctx.reply("I've left your channel. Type +join here to add me again.")
+        await ctx.reply("I've left your channel. Type +join here to add me again. peepoSad")

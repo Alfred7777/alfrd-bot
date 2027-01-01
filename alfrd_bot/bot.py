@@ -22,7 +22,18 @@ MODERATED_TTL = 300
 NOT_MODERATED_TTL = 10
 NOTICE_INTERVAL = 30
 # Only these commands also work with "!"; other bots often use the rest, such as !join.
-CHANNEL_COMMANDS = {"elo", "session", "aa", "aasession"}
+CHANNEL_COMMANDS = {
+    "elo",
+    "race",
+    "lb",
+    "record",
+    "average",
+    "winrate",
+    "lastmatch",
+    "session",
+    "aa",
+    "aasession",
+}
 
 
 class Bot(commands.Bot):
@@ -41,7 +52,7 @@ class Bot(commands.Bot):
         self._noticed_at: dict[str, float] = {}
 
     async def setup_hook(self) -> None:
-        await self.add_component(GeneralCommands())
+        await self.add_component(GeneralCommands(self))
         await self.add_component(ChannelCommands(self))
         await self.add_component(StatsCommands(self))
 

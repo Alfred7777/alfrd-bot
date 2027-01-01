@@ -100,7 +100,7 @@ def test_prefix_and_nickname_choose_the_player() -> None:
                 reply=AsyncMock(),
             )
             await stats.elo.callback(stats, ctx, nickname)
-            api.get_player.assert_awaited_with(expected)
+            api.get_player.assert_awaited_with(expected, None)
             await stats.session.callback(stats, ctx, nickname)
             api.get_session.assert_awaited_with(nickname or f"nick-of-{expected}")
             await stats.aasession.callback(stats, ctx, nickname)
@@ -123,9 +123,9 @@ def test_prefix_and_nickname_choose_the_player() -> None:
         ctx = SimpleNamespace(reply=AsyncMock())
         api.shorten.reset_mock()
         for command, message in (
-            (stats.session, "No session data found for nobody."),
-            (stats.aasession, "No AA session data found for nobody."),
-            (stats.aa, "No AA data from the last 30 days found for nobody."),
+            (stats.session, "No session data found for nobody. FeelsDankMan"),
+            (stats.aasession, "No AA session data found for nobody. FeelsDankMan"),
+            (stats.aa, "No AA data from the last 30 days found for nobody. FeelsDankMan"),
         ):
             await command.callback(stats, ctx, "nobody")
             assert ctx.reply.await_args.args[0] == message
@@ -254,7 +254,7 @@ def test_join_links_the_detected_account_and_elo_uses_it() -> None:
         await channels.join.callback(channels, join_ctx)
         assert "Linked Minecraft account: doogile" in join_ctx.reply.await_args.args[0]
         await stats.elo.callback(stats, ctx)
-        api.get_player.assert_awaited_with("uuid-1")
+        api.get_player.assert_awaited_with("uuid-1", None)
         assert ctx.reply.await_args.args[0].startswith("🇺🇸 doogile Elo: 2514")
 
         await stats.link.callback(stats, ctx, "newbie")

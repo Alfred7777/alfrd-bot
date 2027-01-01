@@ -42,6 +42,75 @@ class Player:
 
 
 @dataclass(frozen=True)
+class RankedEntry:
+    """One place on a Ranked leaderboard. The value is elo, phase points or a time in milliseconds."""
+
+    uuid: str
+    nickname: str
+    country: str | None
+    value: int
+    # The place among all countries, only on the elo leaderboard.
+    rank: int | None = None
+
+
+@dataclass(frozen=True)
+class Leaderboard:
+    """A Ranked leaderboard of one season, or of all time when the season is None."""
+
+    season: int | None
+    entries: list[RankedEntry]
+    # Only on the phase points leaderboard of the current season.
+    phase: int | None = None
+    phase_ends_at: int | None = None
+
+
+@dataclass(frozen=True)
+class WeeklyRace:
+    """The current Weekly Race with its best 50 players."""
+
+    id: int
+    ends_at: int
+    entries: list[RankedEntry]
+
+
+@dataclass(frozen=True)
+class Versus:
+    """Ranked matches between two players in one season."""
+
+    nicknames: tuple[str, str]
+    wins: tuple[int, int]
+    matches: int
+
+
+@dataclass(frozen=True)
+class MatchPlayer:
+    """A player of a Ranked match. The elo and rank are the current ones, not from the match."""
+
+    nickname: str
+    elo: int | None
+    rank: int | None
+    # Both are None in placement matches.
+    elo_change: int | None
+    elo_after: int | None
+
+
+@dataclass(frozen=True)
+class Match:
+    """A Ranked match from the side of one player."""
+
+    id: int
+    players: list[MatchPlayer]
+    # Both are None in a draw.
+    winner: str | None
+    won: bool | None
+    time_ms: int
+    forfeited: bool
+    seed_type: str | None
+    bastion: str | None
+    played_at: int
+
+
+@dataclass(frozen=True)
 class Session:
     """The last PaceMan session of a player."""
 
@@ -86,6 +155,39 @@ def parse_player(data: dict[str, Any]) -> Player:
     )
 
 
+def parse_entry(user: dict[str, Any], value: int, rank: int | None = None) -> RankedEntry:
+    return RankedEntry(user["uuid"], user["nickname"], user["country"], value, rank)
+
+
+def parse_match_player(user: dict[str, Any], changes: list[dict[str, Any]]) -> MatchPlayer:
+    change = next((change for change in changes if change["uuid"] == user["uuid"]), {})
+    difference, before = change.get("change"), change.get("eloRate")
+    return MatchPlayer(
+        nickname=user["nickname"],
+        elo=user["eloRate"],
+        rank=user["eloRank"],
+        elo_change=difference,
+        # Ranked gives the elo from before the match.
+        elo_after=before + difference if before is not None and difference is not None else None,
+    )
+
+
+def parse_match(data: dict[str, Any], uuid: str) -> Match:
+    winner = data["result"]["uuid"]
+    seed = data["seed"] or {}
+    return Match(
+        id=data["id"],
+        players=[parse_match_player(user, data["changes"]) for user in data["players"]],
+        winner=next((user["nickname"] for user in data["players"] if user["uuid"] == winner), None),
+        won=winner == uuid if winner else None,
+        time_ms=data["result"]["time"],
+        forfeited=data["forfeited"],
+        seed_type=seed.get("overworld"),
+        bastion=seed.get("nether"),
+        played_at=data["date"],
+    )
+
+
 def summarize_aa_runs(runs: list[dict[str, Any]]) -> AAStats | None:
     """Summarize runs ordered from the newest."""
     if not runs:
@@ -104,14 +206,103 @@ class StatsApi:
         self._client = client
         self._short_urls: dict[str, str] = {}
 
-    async def get_player(self, identifier: str) -> Player | None:
-        """Find a Ranked player by Minecraft nickname or UUID."""
-        response = await self._client.get(f"{RANKED_URL}/users/{quote(identifier, safe='')}")
+    async def _get_ranked(self, path: str, **params: str | int | None) -> Any:
+        """Get data from Ranked, skipping parameters that are None. Without a season it is the current one."""
+        used = {name: value for name, value in params.items() if value is not None}
+        response = await self._client.get(f"{RANKED_URL}/{path}", params=used)
         # Ranked answers 400, not 404, when the player does not exist.
         if response.status_code in (400, 404):
             return None
         response.raise_for_status()
-        return parse_player(response.json()["data"])
+        return response.json()["data"]
+
+    async def get_player(self, identifier: str, season: int | None = None) -> Player | None:
+        """Find a Ranked player by Minecraft nickname or UUID."""
+        data = await self._get_ranked(f"users/{quote(identifier, safe='')}", season=season)
+        return parse_player(data) if data else None
+
+    async def get_elo_leaderboard(self, country: str | None, season: int | None) -> Leaderboard | None:
+        """Get the best players by elo, or None when the country code is wrong."""
+        data = await self._get_ranked("leaderboard", country=country, season=season)
+        if data is None:
+            return None
+        entries = [
+            parse_entry(user, user["seasonResult"]["eloRate"], user["seasonResult"]["eloRank"])
+            for user in data["users"]
+        ]
+        return Leaderboard(data["season"]["number"], entries)
+
+    async def get_phase_leaderboard(
+        self, country: str | None, season: int | None, predicted: bool
+    ) -> Leaderboard | None:
+        """Get the best players by phase points, or None when the country code is wrong."""
+        data = await self._get_ranked(
+            "phase-leaderboard", country=country, season=season, predicted="true" if predicted else None
+        )
+        if data is None:
+            return None
+        entries = [
+            parse_entry(user, user["predPhasePoint"] if predicted else user["seasonResult"]["phasePoint"])
+            for user in data["users"]
+        ]
+        phase = data["phase"]
+        return Leaderboard(phase["season"], entries, phase["number"], phase["endsAt"])
+
+    async def get_record_leaderboard(self, season: int | None) -> Leaderboard | None:
+        """Get the fastest runs of a season or of all time, or None when there are none.
+
+        A player can be there more than once.
+        """
+        runs = await self._get_ranked("record-leaderboard", season=season)
+        if not runs:
+            return None
+        return Leaderboard(season, [parse_entry(run["user"], run["time"]) for run in runs])
+
+    async def get_weekly_race(self) -> WeeklyRace | None:
+        """Get the current Weekly Race; Ranked does not share places below 50 until the race ends."""
+        data = await self._get_ranked("weekly-race")
+        if data is None:
+            return None
+        entries = [parse_entry(place["player"], place["time"]) for place in data["leaderboard"]]
+        return WeeklyRace(data["id"], data["endsAt"], entries)
+
+    async def get_versus(self, first: str, second: str, season: int | None) -> Versus | None:
+        """Compare two players, or return None when one does not exist or both are the same."""
+        path = f"users/{quote(first, safe='')}/versus/{quote(second, safe='')}"
+        data = await self._get_ranked(path, season=season)
+        if data is None:
+            return None
+        one, two = data["players"]
+        results = data["results"]["ranked"]
+        return Versus(
+            nicknames=(one["nickname"], two["nickname"]),
+            wins=(results[one["uuid"]], results[two["uuid"]]),
+            matches=results["total"],
+        )
+
+    async def _get_matches(self, uuid: str, count: int, **params: int | None) -> list[dict[str, Any]]:
+        path = f"users/{uuid}/matches"
+        return await self._get_ranked(path, type=2, excludedecay="true", count=count, **params) or []
+
+    async def get_last_match(self, uuid: str) -> Match | None:
+        """Get the newest Ranked match of a player from the last season they played."""
+        matches = await self._get_matches(uuid, 1)
+        if not matches:
+            data = await self._get_ranked(f"users/{uuid}/seasons")
+            if data and data["seasonResults"]:
+                matches = await self._get_matches(uuid, 1, season=max(map(int, data["seasonResults"])))
+        return parse_match(matches[0], uuid) if matches else None
+
+    async def get_season_matches(self, uuid: str, season: int | None) -> list[Match]:
+        """Get all Ranked matches of a player in a season, loading pages when needed."""
+        matches: list[Match] = []
+        before = None
+        while True:
+            page = await self._get_matches(uuid, 100, season=season, before=before)
+            matches += [parse_match(data, uuid) for data in page]
+            if len(page) < 100:
+                return matches
+            before = page[-1]["id"]
 
     async def get_account(self, nickname: str) -> tuple[str, str] | None:
         """Get the UUID and the exact nickname of a Minecraft account from Mojang."""
