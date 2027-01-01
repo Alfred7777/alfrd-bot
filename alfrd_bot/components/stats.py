@@ -686,10 +686,12 @@ class StatsCommands(commands.Component):
         url = await self.bot.api.shorten(f"https://paceman.gg/stats/player/{name}/aa")
         await ctx.reply(format_aa(f"{name} AA Stats (last {AA_DAYS} days)", stats, url))
 
-    @commands.command()
+    @commands.command(aliases=["linkaccount"])
     @commands.cooldown(rate=1, per=5)
-    async def link(self, ctx: commands.Context, nickname: str | None = None) -> None:
+    async def link(self, ctx: commands.Context, *args: str) -> None:
         """Link a Minecraft account to your Twitch account."""
+        # OshBot uses "+link mc <nickname>", so "mc" is accepted here too.
+        nickname = next((arg for arg in args[:2] if arg.lower() != "mc"), None)
         if nickname is None:
             await ctx.reply("Type +link <Minecraft nickname>.")
             return
