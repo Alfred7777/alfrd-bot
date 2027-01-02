@@ -52,7 +52,19 @@ def respond(request: httpx2.Request) -> httpx2.Response:
     if path in (f"/users/{UUID}", "/users/PlayerA"):
         stats = {name: {"ranked": None} for name in STATISTICS}
         stats |= {"wins": {"ranked": 3}, "loses": {"ranked": 1}, "playedMatches": {"ranked": 5}}
-        data = user(UUID, eloRate=None, eloRank=None, connections={}, statistics={"season": stats}, seasonResult=None)
+        stats["forfeits"] = {"ranked": 1}
+        if params.get("season") == "99":
+            stats = {name: {"ranked": 0} for name in STATISTICS}
+        # The main elo stays the current one when a season is given.
+        result = {"last": {"eloRate": 1416, "eloRank": 1972, "phasePoint": 0}, "highest": 1517}
+        data = user(
+            UUID,
+            eloRate=None,
+            eloRank=None,
+            connections={},
+            statistics={"season": stats},
+            seasonResult=result if params.get("season") == "12" else None,
+        )
     elif path == f"/users/{UUID}/matches":
         assert params["type"] == "2"
         if params.get("season") != "99" and (params.get("season") or not new_season):
@@ -152,15 +164,27 @@ def test_ranked_commands(monkeypatch: pytest.MonkeyPatch) -> None:
             assert (await run("!record PlayerA")).startswith("Give two different players")
             assert (await run("+record")).startswith("Type +record")
 
+            season_elo = (
+                "🇵🇱 PlayerA Season 12 Elo: 1416 (1517 Peak) • Emerald III (#1972) • W/L 3/1 (75.0%) • 5 Matches"
+                " • 20.0% FF Rate • link"
+            )
+            for command in ("!elo season:12", "+elo PlayerA season:12", "!elo season:12 PlayerA"):
+                assert await run(command) == season_elo
+            assert (await run("!elo")).startswith("🇵🇱 PlayerA Elo: unranked • ")
+            assert await run("!elo season:99") == "PlayerA has no ranked matches in season 99. FeelsDankMan"
+            assert (await run("!elo season:x")).startswith("Type the season")
+
             assert await run("!average") == (
                 "PlayerA Overall Average: 5:00.0 (3 completions) | VILLAGE: 5:50 • RP: 3:20 | BRIDGE: 5:00"
             )
+            assert (await run("!average season:12")).startswith("PlayerA Season 12 Overall Average: 5:00.0 (3 ")
+            assert (await run("!winrate")).startswith("PlayerA Overall Winrate: 3/1 (75.0%) | ")
             assert await run("!average season:99") == "PlayerA has no ranked completions in season 99. FeelsDankMan"
             for wrong in ("season:", "season:0", "season:x"):
                 assert (await run(f"!average {wrong}")).startswith("Type the season")
 
             assert await run(f"+winrate {UUID} season:12") == (
-                "PlayerA Overall Winrate: 3/1 (75.0%) | VILLAGE: 75.0% • RP: 100.0% | BRIDGE: 80.0%"
+                "PlayerA Season 12 Overall Winrate: 3/1 (75.0%) | VILLAGE: 75.0% • RP: 100.0% | BRIDGE: 80.0%"
             )
             assert await run("+winrate nobody") == "That player has no MCSR Ranked profile. FeelsDankMan"
 

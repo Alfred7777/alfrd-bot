@@ -24,7 +24,7 @@ ALL_HOURS = 99999
 
 @dataclass(frozen=True)
 class Player:
-    """A player's MCSR Ranked profile with statistics of the current season."""
+    """A player's MCSR Ranked profile with statistics of one season."""
 
     uuid: str
     nickname: str
@@ -152,9 +152,11 @@ class AAStats:
     last_run_at: int
 
 
-def parse_player(data: dict[str, Any]) -> Player:
+def parse_player(data: dict[str, Any], season_result: bool = False) -> Player:
+    """Parse a profile, with the current elo and rank or the ones from the result of its season."""
     season = data["statistics"]["season"]
     result = data["seasonResult"] or {}
+    standing = result.get("last", {}) if season_result else data
     twitch = data["connections"].get("twitch")
     completions = season["completions"]["ranked"]
     return Player(
@@ -162,8 +164,8 @@ def parse_player(data: dict[str, Any]) -> Player:
         nickname=data["nickname"],
         twitch=twitch["id"].lower() if twitch else None,
         country=data["country"],
-        elo=data["eloRate"],
-        rank=data["eloRank"],
+        elo=standing.get("eloRate"),
+        rank=standing.get("eloRank"),
         peak_elo=result.get("highest"),
         wins=season["wins"]["ranked"] or 0,
         losses=season["loses"]["ranked"] or 0,
@@ -244,7 +246,8 @@ class StatsApi:
     async def get_player(self, identifier: str, season: int | None = None) -> Player | None:
         """Find a Ranked player by Minecraft nickname or UUID."""
         data = await self._get_ranked(f"users/{quote(identifier, safe='')}", season=season)
-        return parse_player(data) if data else None
+        # Even with a season, the main elo and rank in a profile are the current ones.
+        return parse_player(data, season_result=season is not None) if data else None
 
     async def get_elo_leaderboard(self, country: str | None, season: int | None) -> Leaderboard | None:
         """Get the best players by elo, or None when the country code is wrong."""

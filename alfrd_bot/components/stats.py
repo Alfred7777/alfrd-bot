@@ -82,8 +82,10 @@ def format_count(count: int, noun: str) -> str:
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
-def format_elo(player: Player, url: str) -> str:
+def format_elo(player: Player, url: str, season: int | None = None) -> str:
     name = f"{format_flag(player.country)} {player.nickname}" if player.country else player.nickname
+    if season:
+        name += f" Season {season}"
     if player.elo is None:
         parts = [f"{name} Elo: unranked"]
     else:
@@ -196,19 +198,21 @@ def format_average_time(matches: list[Match]) -> str:
     return f"{format_time(tenths * 100)}.{tenths % 10}"
 
 
-def format_average(nickname: str, completions: list[Match]) -> str:
+def format_average(nickname: str, completions: list[Match], season: int | None = None) -> str:
+    name = f"{nickname} Season {season}" if season else nickname
     overall = format_average_time(completions)
     groups = format_by_seed(completions, lambda matches: format_time(average_time(matches)))
-    return f"{nickname} Overall Average: {overall} ({format_count(len(completions), 'completion')}){groups}"
+    return f"{name} Overall Average: {overall} ({format_count(len(completions), 'completion')}){groups}"
 
 
-def format_winrate(player: Player, matches: list[Match]) -> str:
+def format_winrate(player: Player, matches: list[Match], season: int | None = None) -> str:
     def rate(decided: list[Match]) -> str:
         return f"{sum(match.won is True for match in decided) / len(decided):.1%}"
 
+    name = f"{player.nickname} Season {season}" if season else player.nickname
     overall = f"{player.wins}/{player.losses} ({player.wins / (player.wins + player.losses):.1%})"
     groups = format_by_seed([match for match in matches if match.won is not None], rate)
-    return f"{player.nickname} Overall Winrate: {overall}{groups}"
+    return f"{name} Overall Winrate: {overall}{groups}"
 
 
 def format_today(player: Player, matches: list[Match]) -> str:
@@ -452,15 +456,28 @@ class StatsCommands(commands.Component):
                 return None
         return nicknames, season
 
-    @commands.command(aliases=["ranked", "mcsr"])
+    @commands.command(
+        aliases=["ranked", "mcsr"],
+        extras={
+            "usage": "[nickname] [season:12]",
+            "details": "Shows the current season unless you pick another one.",
+        },
+    )
     @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
-    async def elo(self, ctx: commands.Context, nickname: str | None = None) -> None:
+    async def elo(self, ctx: commands.Context, *args: str) -> None:
         """Show Ranked statistics of a player."""
-        player = await self._get_player(ctx, nickname)
+        parsed = await self._split_season(ctx, args)
+        if parsed is None:
+            return
+        nicknames, season = parsed
+        player = await self._get_player(ctx, nicknames[0] if nicknames else None, season)
         if player is None:
             return
+        if season and not player.matches:
+            await ctx.reply(f"{player.nickname} has no ranked matches {format_season(season)}. FeelsDankMan")
+            return
         url = await self.bot.api.shorten(f"https://mcsrranked.com/stats/{player.nickname}")
-        await ctx.reply(format_elo(player, url))
+        await ctx.reply(format_elo(player, url, season))
 
     @commands.command(aliases=["weeklyrace"], extras={"details": "Only the best 50 players have a place."})
     @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)
@@ -612,7 +629,7 @@ class StatsCommands(commands.Component):
         if not completions:
             await ctx.reply(f"{player.nickname} has no ranked completions {format_season(season)}. FeelsDankMan")
             return
-        await ctx.reply(format_average(player.nickname, completions))
+        await ctx.reply(format_average(player.nickname, completions, season))
 
     @commands.command(
         aliases=["wl"],
@@ -639,7 +656,7 @@ class StatsCommands(commands.Component):
         except httpx2.HTTPError as error:
             await self._reply_ranked_down(ctx, error)
             return
-        await ctx.reply(format_winrate(player, matches))
+        await ctx.reply(format_winrate(player, matches, season))
 
     @commands.command()
     @commands.cooldown(rate=1, per=1, key=commands.BucketType.channel)

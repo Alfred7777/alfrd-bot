@@ -4,9 +4,9 @@
     "commands": [
       {
         "name": "elo",
-        "syntax": "!elo [nickname]",
+        "syntax": "!elo [nickname] [season:12]",
         "description": "Show Ranked statistics of a player.",
-        "details": null,
+        "details": "Shows the current season unless you pick another one.",
         "in_bot_chat": false,
         "aliases": [
           "!ranked",

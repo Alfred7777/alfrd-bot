@@ -98,7 +98,7 @@ def test_prefix_and_nickname_choose_the_player() -> None:
                 chatter=SimpleNamespace(id=chatter),
                 reply=AsyncMock(),
             )
-            await stats.elo.callback(stats, ctx, nickname)
+            await stats.elo.callback(stats, ctx, *([nickname] if nickname else []))
             api.get_player.assert_awaited_with(expected, None)
             await stats.session.callback(stats, ctx, nickname)
             api.get_session.assert_awaited_with(nickname or f"nick-of-{expected}")

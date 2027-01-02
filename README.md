@@ -56,7 +56,7 @@ Stats commands work with two prefixes. The prefix decides whose stats you see wh
 
 Add `country:us` to limit a leaderboard to one country, except with `lb record`.
 
-`average`, `winrate`, `record` and `lb` show the current season, except `lb record`. Add `season:12` to choose a season, except with `lb predicted`.
+`elo`, `average`, `winrate`, `record` and `lb` show the current season, except `lb record`. Add `season:12` to choose a season, except with `lb predicted`.
 
 For example: `!lb phase country:us season:12`.
 
